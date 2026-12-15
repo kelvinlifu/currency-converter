@@ -170,3 +170,78 @@ test("my currencies: add, move to the top as the home currency, remove", async (
   assert.ok(!(await codes()).includes("JPY"));
   await p.context.close();
 });
+
+test("amounts can be worked out: 100+50 converts 150, and leaving the row keeps the result", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  await p.page.fill("#in-USD", "100+50");
+  assert.equal(await p.val("TWD"), "4,800");
+  assert.equal(await p.text("rate-USD"), "= 150 USD");
+  await p.page.fill("#in-USD", "（100＋50）÷3");   // full-width too
+  assert.equal(await p.val("TWD"), "1,600");
+  await p.page.fill("#in-USD", "1200×2+");          // a trailing operator is left out while typing
+  assert.equal(await p.val("TWD"), "76,800");
+  await p.page.locator("#in-USD").blur();
+  assert.equal(await p.val("USD"), "2,400");
+  await p.context.close();
+});
+
+test("the + − × ÷ keys show under the row being typed in and add to the end of what's there", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  await p.page.focus("#in-USD");                     // focusing selects 31.25
+  assert.ok(await p.page.isVisible('.row[data-c="USD"] .ops'));
+  await p.page.locator(".ops button", { hasText: "+" }).click();
+  await p.page.keyboard.type("10");
+  assert.equal(await p.val("USD"), "31.25+10");
+  assert.equal(await p.val("TWD"), "1,320");
+  await p.page.locator("#in-USD").blur();
+  assert.ok(!(await p.page.isVisible(".ops")));
+  await p.context.close();
+});
+
+test("with a card fee set, typing a foreign amount shows what the card charges in the home currency", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  assert.equal(await p.text("rate-TWD"), "");
+  await p.page.click("#setBox summary");
+  await p.page.fill("#fee", "1.5");
+  await p.page.fill("#in-USD", "100");
+  assert.equal(await p.val("TWD"), "3,200");
+  assert.equal(await p.text("rate-TWD"), "刷卡約 3,248 TWD（含 1.5% 手續費）");
+  await p.page.fill("#in-TWD", "100");
+  assert.equal(await p.text("rate-TWD"), "");          // typing the home currency itself: nothing to add
+  await p.page.fill("#fee", "0");
+  await p.page.fill("#in-USD", "100");
+  assert.equal(await p.text("rate-TWD"), "");
+  await p.context.close();
+});
+
+test("a price pasted with its currency sign still converts, and a worked-out amount rounds to the currency's decimals", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  await p.page.fill("#in-TWD", "NT$1,200");
+  assert.equal(await p.val("USD"), "37.5");
+  await p.page.fill("#in-JPY", "¥1,280");
+  assert.equal(await p.val("TWD"), "273.07");
+  await p.page.fill("#in-USD", "US$100");
+  assert.equal(await p.val("TWD"), "3,200");
+  await p.page.fill("#in-JPY", "1000÷3");             // yen has no decimals
+  assert.equal(await p.text("rate-JPY"), "= 333 JPY");
+  await p.page.locator("#in-JPY").blur();
+  assert.equal(await p.val("JPY"), "333");
+  await p.page.fill("#in-USD", "1.23456");            // a typed amount stays as typed
+  await p.page.locator("#in-USD").blur();
+  assert.equal(await p.val("USD"), "1.23456");
+  await p.context.close();
+});
+
+test("the check button says what it found", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  await p.page.click("#refresh");
+  assert.match(await p.text("note"), /剛剛才檢查過/);
+  assert.equal(p.hits.er, 1);
+  await p.page.clock.runFor(61000);
+  await p.page.click("#refresh");
+  await p.page.clock.runFor(500);
+  await p.page.waitForFunction(() => !document.getElementById("refresh").disabled);
+  assert.equal(p.hits.er, 2);
+  assert.equal(await p.text("note"), "已經是最新的匯率了，下次更新約 12/16（三）08:10。");
+  await p.context.close();
+});

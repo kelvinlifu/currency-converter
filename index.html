@@ -8,7 +8,7 @@
 <meta name="description" content="輸入金額馬上換算各國貨幣，匯率每天更新一次">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="匯率換算">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -48,6 +48,8 @@ h1 { font-size: 1.15rem; margin: 0; letter-spacing: .04em; }
 }
 .row input:focus { outline: none; border-color: var(--accent); background: var(--accent-soft); }
 .row.active .code { color: var(--accent); }
+.ops { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: flex-end; padding-top: 6px; }
+.ops button { font: inherit; font-family: var(--num); font-size: 1.05rem; min-width: 44px; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--accent-soft); color: var(--ink); cursor: pointer; }
 .row .rate { grid-column: 2; text-align: right; font-size: .78rem; color: var(--muted); font-family: var(--num); padding-right: 9px; min-height: 1.2em; }
 .info { font-size: .82rem; color: var(--muted); display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
 .info .stale { color: var(--warn); font-weight: 700; }
@@ -70,6 +72,8 @@ details[open].card > summary::after { content: "－"; }
 .add { display: flex; gap: 8px; }
 .add select { flex: 1; min-width: 0; padding: 0 8px; font-size: 16px; }
 .add button { padding: 0 16px; }
+.fee { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.fee input { width: 5em; font: inherit; font-size: 16px; text-align: right; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 40px; background: var(--panel); color: var(--ink); }
 .hint { font-size: .8rem; color: var(--muted); margin: 6px 0 0; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
@@ -82,16 +86,19 @@ details[open].card > summary::after { content: "－"; }
 
   <div class="info" aria-live="polite">
     <span id="when"></span>
-    <span><button type="button" class="linkbtn" id="refresh">檢查有沒有新匯率</button></span>
+    <span><button type="button" class="linkbtn" id="refresh">檢查有沒有新匯率</button> <span id="note"></span></span>
     <span id="src"></span>
     <span>這是國際市場的中間價，換外幣時銀行的買價、賣價會有價差，實際以銀行牌告為準。</span>
   </div>
 
   <details class="card" id="setBox">
-    <summary>我的幣別</summary>
+    <summary>我的幣別與刷卡手續費</summary>
     <ul class="mine" id="mine"></ul>
     <div class="add"><select id="addSel" aria-label="要加入的幣別"></select><button type="button" id="addBtn">加入</button></div>
-    <p class="hint">排第一個的是「本國幣」，每一列下方的匯率都換算成它。設定只存在這台裝置的瀏覽器裡。</p>
+    <p class="hint">排第一個的是「本國幣」，每一列下方的匯率都換算成它。</p>
+    <label class="fee">刷卡海外手續費<input id="fee" type="text" inputmode="decimal" autocomplete="off" aria-describedby="feeHint">%</label>
+    <p class="hint" id="feeHint">台灣的信用卡在國外或用外幣刷，通常會加收約 1.5% 的國外交易服務費（依各卡規定）。填了之後，用外幣輸入金額時，本國幣那一列下面會多一行「刷卡約多少」；填 0 就不顯示。</p>
+    <p class="hint">金額可以直接算：輸入時下面會出現 ＋ − × ÷ 鍵，例如 1200+350 或 3000÷4。設定只存在這台裝置的瀏覽器裡。</p>
   </details>
 </div>
 
@@ -115,6 +122,7 @@ details[open].card > summary::after { content: "－"; }
   if (!Array.isArray(st.list) || !st.list.length) st.list = DEFAULT_LIST.slice();
   if (st.list.indexOf(st.active) < 0) st.active = st.list[0];
   if (typeof st.amount !== "string") st.amount = "1000";
+  if (!(st.fee >= 0 && st.fee < 100)) st.fee = 0;   // the card's foreign transaction fee, %
   var R = read(RKEY);
   if (!R || !R.rates || !R.rates.TWD) R = null;
   var tried = (read(RKEY + "-tried") || 0);
@@ -134,14 +142,58 @@ details[open].card > summary::after { content: "－"; }
   }
   function sig(n) { return n >= 1000 ? fmt(n, 0) : n.toLocaleString("zh-TW", { maximumSignificantDigits: 4 }); }
 
-  // Typed text to a number: full-width digits and commas are fine, anything else is not a number
-  function parse(s) {
-    s = String(s).replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0xfee0); })
-      .replace(/[．。]/g, ".").replace(/[,，\s]/g, "");
-    if (!/^\d*\.?\d*$/.test(s) || s === "" || s === ".") return NaN;
-    return parseFloat(s);
+  // Typed text to a number. Full-width characters, commas and simple arithmetic (+ - × ÷ and brackets) are fine;
+  // while typing, a trailing operator or bracket is left out ("1200+" counts as 1200) and an open bracket counts as closed.
+  function clean(s) {
+    return String(s).replace(/[！-～]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xfee0); })
+      .replace(/。/g, ".").replace(/[$¥￥€£₩元円圓]|NT|US|HK|RMB/gi, "").replace(/[×xX]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/[,\s]/g, "");
+  }
+  function isSum(s) { return /[-+*/(]/.test(clean(s).replace(/^-/, "")); }
+  function parse(text) {
+    var s = clean(text).replace(/[-+*/(]+$/, ""), i = 0;
+    function expr() {
+      var v = term();
+      while (s[i] === "+" || s[i] === "-") { var op = s[i++], t = term(); v = op === "+" ? v + t : v - t; }
+      return v;
+    }
+    function term() {
+      var v = factor();
+      while (s[i] === "*" || s[i] === "/") { var op = s[i++], f = factor(); v = op === "*" ? v * f : v / f; }
+      return v;
+    }
+    function factor() {
+      if (s[i] === "(") { i++; var v = expr(); if (s[i] === ")") i++; return v; }
+      if (s[i] === "-") { i++; return -factor(); }
+      var m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));
+      if (!m) throw new Error("not a number");
+      i += m[0].length;
+      return parseFloat(m[0]);
+    }
+    if (!s) return NaN;
+    try { var v = expr(); return i === s.length && isFinite(v) ? v : NaN; } catch (e) { return NaN; }
   }
   function convert(v, from, to) { return v / R.rates[from] * R.rates[to]; }
+
+  // ---- the + − × ÷ ( ) keys, shown under the row being typed in (phone number pads have no + or ×) ----
+  var ops = document.createElement("div");
+  ops.className = "ops"; ops.hidden = true; ops.setAttribute("role", "group"); ops.setAttribute("aria-label", "計算");
+  ["+", "−", "×", "÷", "(", ")"].forEach(function (ch) {
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = ch; b.tabIndex = -1;
+    function keep(e) { e.preventDefault(); }   // keep the input focused, so the keyboard stays up
+    b.addEventListener("pointerdown", keep);
+    b.addEventListener("mousedown", keep);
+    b.addEventListener("click", function () {
+      var inp = ops.parentNode && ops.parentNode.querySelector("input");
+      if (!inp) return;
+      var a = inp.selectionStart, z = inp.selectionEnd, n = inp.value.length;
+      if (a === 0 && z === n) a = z = n;        // focusing selects everything: add to the end instead of replacing it
+      inp.setRangeText(ch, a, z, "end");
+      inp.dispatchEvent(new Event("input"));
+      inp.focus();
+    });
+    ops.appendChild(b);
+  });
 
   // ---- rows ----
   function build() {
@@ -157,9 +209,14 @@ details[open].card > summary::after { content: "－"; }
       var inp = document.createElement("input");
       inp.id = "in-" + c; inp.type = "text"; inp.inputMode = "decimal"; inp.autocomplete = "off"; inp.spellcheck = false;
       inp.setAttribute("enterkeyhint", "done");
-      inp.addEventListener("focus", function () { inp.select(); });
+      inp.addEventListener("focus", function () {
+        row.appendChild(ops); ops.hidden = false;
+        inp.select(); inp.setSelectionRange(0, inp.value.length);
+        setTimeout(function () { if (document.activeElement === inp) inp.setSelectionRange(0, inp.value.length); }, 0);   // iPhone drops the first select()
+        setTimeout(function () { if (!ops.hidden && ops.scrollIntoView) ops.scrollIntoView({ block: "nearest" }); }, 350);   // after the keyboard opens
+      });
       inp.addEventListener("input", function () { st.active = c; st.amount = inp.value; save(); render(); });
-      inp.addEventListener("blur", function () { if (st.active === c) render(true); });
+      inp.addEventListener("blur", function () { ops.hidden = true; if (st.active === c) render(true); });
       inp.addEventListener("keydown", function (e) { if (e.key === "Enter") inp.blur(); });
       var rate = document.createElement("span");
       rate.className = "rate"; rate.id = "rate-" + c;
@@ -172,23 +229,28 @@ details[open].card > summary::after { content: "－"; }
   // Every row but the one being typed in shows the converted amount; `tidy` also formats the typed one (on blur).
   function render(tidy) {
     var v = parse(st.amount), home = st.list[0];
+    var keep = isSum(st.amount) ? digits(st.active) : 8;   // a worked-out amount rounds to the currency's decimals; a typed one stays as typed
     st.list.forEach(function (c) {
       var inp = $("in-" + c), row = inp.parentNode;
       row.classList.toggle("active", c === st.active);
       var focused = document.activeElement === inp;
       if (c === st.active) {
-        if (!focused && (tidy || inp.value !== st.amount)) inp.value = isNaN(v) ? st.amount : fmt(v, 8);
+        if (!focused && (tidy || inp.value !== st.amount)) inp.value = isNaN(v) ? st.amount : fmt(v, keep);
       } else {
         inp.value = !R || isNaN(v) || !R.rates[st.active] || !R.rates[c] ? "" : fmt(convert(v, st.active, c), digits(c));
       }
       var line = "";
-      if (R && c !== home && R.rates[c] && R.rates[home]) {
+      if (c === st.active && !isNaN(v) && isSum(st.amount)) {
+        line = "= " + fmt(v, keep) + " " + c;
+      } else if (c === home && st.fee > 0 && st.active !== home && R && !isNaN(v) && R.rates[st.active] && R.rates[home]) {
+        line = "刷卡約 " + fmt(convert(v, st.active, home) * (1 + st.fee / 100), digits(home)) + " " + home + "（含 " + st.fee + "% 手續費）";
+      } else if (R && c !== home && R.rates[c] && R.rates[home]) {
         var unit = [1, 100, 1000, 10000].filter(function (u) { return convert(u, c, home) >= 1; })[0] || 1;
         line = fmt(unit, 0) + " " + c + " ≈ " + sig(convert(unit, c, home)) + " " + home;
       }
       $("rate-" + c).textContent = line;
     });
-    if (tidy && !isNaN(v)) { st.amount = fmt(v, 8); save(); }
+    if (tidy && !isNaN(v)) { st.amount = fmt(v, keep); save(); }
     renderInfo();
   }
 
@@ -251,9 +313,14 @@ details[open].card > summary::after { content: "－"; }
     if (R && now < R.next) return false;           // the source has nothing newer yet
     return now - tried >= RETRY;                    // don't keep asking after a failure
   }
+  function note(t) { $("note").textContent = t; }
   function update(force) {
-    if (busy || (force ? Date.now() - tried < 60e3 : !due())) return;   // the button too waits a minute between tries
+    if (busy) return;
+    if (force && Date.now() - tried < 60e3) { note("剛剛才檢查過，過一分鐘再試。"); return; }   // the button too waits a minute between tries
+    if (!force && !due()) return;
+    var had = R && R.updated;
     busy = true; tried = Date.now(); write(RKEY + "-tried", tried);
+    if (force) note("");
     $("refresh").disabled = true;
     renderInfo();
     getJSON(ER_URL).then(fromER).catch(function () { return fetchFA(0); }).then(function (r) {
@@ -261,7 +328,8 @@ details[open].card > summary::after { content: "－"; }
       else R.next = r.next;
       write(RKEY, R);
       renderAddSel();
-    }, function () {}).then(function () {
+      if (force) note(R.updated !== had ? "已換成最新的匯率。" : "已經是最新的匯率了" + (R.src === "er" ? "，下次更新約 " + when(R.next) + "。" : "。"));
+    }, function () { if (force) note("現在抓不到新匯率，等一下再試。"); }).then(function () {
       busy = false;
       $("refresh").disabled = false;
       render();
@@ -319,6 +387,12 @@ details[open].card > summary::after { content: "－"; }
     $("in-" + st.active).focus();
   });
   $("refresh").addEventListener("click", function () { update(true); });
+  $("fee").value = String(st.fee);
+  $("fee").addEventListener("input", function () {
+    var f = parse($("fee").value);
+    st.fee = f >= 0 && f < 100 ? f : 0;
+    save(); render();
+  });
 
   build();
   render(true);
