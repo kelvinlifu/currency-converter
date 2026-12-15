@@ -213,3 +213,35 @@ test("with a card fee set, typing a foreign amount shows what the card charges i
   assert.equal(await p.text("rate-TWD"), "");
   await p.context.close();
 });
+
+test("a price pasted with its currency sign still converts, and a worked-out amount rounds to the currency's decimals", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  await p.page.fill("#in-TWD", "NT$1,200");
+  assert.equal(await p.val("USD"), "37.5");
+  await p.page.fill("#in-JPY", "¥1,280");
+  assert.equal(await p.val("TWD"), "273.07");
+  await p.page.fill("#in-USD", "US$100");
+  assert.equal(await p.val("TWD"), "3,200");
+  await p.page.fill("#in-JPY", "1000÷3");             // yen has no decimals
+  assert.equal(await p.text("rate-JPY"), "= 333 JPY");
+  await p.page.locator("#in-JPY").blur();
+  assert.equal(await p.val("JPY"), "333");
+  await p.page.fill("#in-USD", "1.23456");            // a typed amount stays as typed
+  await p.page.locator("#in-USD").blur();
+  assert.equal(await p.val("USD"), "1.23456");
+  await p.context.close();
+});
+
+test("the check button says what it found", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  await p.page.click("#refresh");
+  assert.match(await p.text("note"), /剛剛才檢查過/);
+  assert.equal(p.hits.er, 1);
+  await p.page.clock.runFor(61000);
+  await p.page.click("#refresh");
+  await p.page.clock.runFor(500);
+  await p.page.waitForFunction(() => !document.getElementById("refresh").disabled);
+  assert.equal(p.hits.er, 2);
+  assert.equal(await p.text("note"), "已經是最新的匯率了，下次更新約 12/16（三）08:10。");
+  await p.context.close();
+});

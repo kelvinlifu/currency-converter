@@ -8,7 +8,7 @@
 <meta name="description" content="輸入金額馬上換算各國貨幣，匯率每天更新一次">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="匯率換算">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -86,7 +86,7 @@ details[open].card > summary::after { content: "－"; }
 
   <div class="info" aria-live="polite">
     <span id="when"></span>
-    <span><button type="button" class="linkbtn" id="refresh">檢查有沒有新匯率</button></span>
+    <span><button type="button" class="linkbtn" id="refresh">檢查有沒有新匯率</button> <span id="note"></span></span>
     <span id="src"></span>
     <span>這是國際市場的中間價，換外幣時銀行的買價、賣價會有價差，實際以銀行牌告為準。</span>
   </div>
@@ -146,7 +146,7 @@ details[open].card > summary::after { content: "－"; }
   // while typing, a trailing operator or bracket is left out ("1200+" counts as 1200) and an open bracket counts as closed.
   function clean(s) {
     return String(s).replace(/[！-～]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xfee0); })
-      .replace(/。/g, ".").replace(/[×xX]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/[,\s]/g, "");
+      .replace(/。/g, ".").replace(/[$¥￥€£₩元円圓]|NT|US|HK|RMB/gi, "").replace(/[×xX]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/[,\s]/g, "");
   }
   function isSum(s) { return /[-+*/(]/.test(clean(s).replace(/^-/, "")); }
   function parse(text) {
@@ -209,7 +209,12 @@ details[open].card > summary::after { content: "－"; }
       var inp = document.createElement("input");
       inp.id = "in-" + c; inp.type = "text"; inp.inputMode = "decimal"; inp.autocomplete = "off"; inp.spellcheck = false;
       inp.setAttribute("enterkeyhint", "done");
-      inp.addEventListener("focus", function () { inp.select(); row.appendChild(ops); ops.hidden = false; });
+      inp.addEventListener("focus", function () {
+        row.appendChild(ops); ops.hidden = false;
+        inp.select(); inp.setSelectionRange(0, inp.value.length);
+        setTimeout(function () { if (document.activeElement === inp) inp.setSelectionRange(0, inp.value.length); }, 0);   // iPhone drops the first select()
+        setTimeout(function () { if (!ops.hidden && ops.scrollIntoView) ops.scrollIntoView({ block: "nearest" }); }, 350);   // after the keyboard opens
+      });
       inp.addEventListener("input", function () { st.active = c; st.amount = inp.value; save(); render(); });
       inp.addEventListener("blur", function () { ops.hidden = true; if (st.active === c) render(true); });
       inp.addEventListener("keydown", function (e) { if (e.key === "Enter") inp.blur(); });
@@ -224,18 +229,19 @@ details[open].card > summary::after { content: "－"; }
   // Every row but the one being typed in shows the converted amount; `tidy` also formats the typed one (on blur).
   function render(tidy) {
     var v = parse(st.amount), home = st.list[0];
+    var keep = isSum(st.amount) ? digits(st.active) : 8;   // a worked-out amount rounds to the currency's decimals; a typed one stays as typed
     st.list.forEach(function (c) {
       var inp = $("in-" + c), row = inp.parentNode;
       row.classList.toggle("active", c === st.active);
       var focused = document.activeElement === inp;
       if (c === st.active) {
-        if (!focused && (tidy || inp.value !== st.amount)) inp.value = isNaN(v) ? st.amount : fmt(v, 8);
+        if (!focused && (tidy || inp.value !== st.amount)) inp.value = isNaN(v) ? st.amount : fmt(v, keep);
       } else {
         inp.value = !R || isNaN(v) || !R.rates[st.active] || !R.rates[c] ? "" : fmt(convert(v, st.active, c), digits(c));
       }
       var line = "";
       if (c === st.active && !isNaN(v) && isSum(st.amount)) {
-        line = "= " + fmt(v, 8) + " " + c;
+        line = "= " + fmt(v, keep) + " " + c;
       } else if (c === home && st.fee > 0 && st.active !== home && R && !isNaN(v) && R.rates[st.active] && R.rates[home]) {
         line = "刷卡約 " + fmt(convert(v, st.active, home) * (1 + st.fee / 100), digits(home)) + " " + home + "（含 " + st.fee + "% 手續費）";
       } else if (R && c !== home && R.rates[c] && R.rates[home]) {
@@ -244,7 +250,7 @@ details[open].card > summary::after { content: "－"; }
       }
       $("rate-" + c).textContent = line;
     });
-    if (tidy && !isNaN(v)) { st.amount = fmt(v, 8); save(); }
+    if (tidy && !isNaN(v)) { st.amount = fmt(v, keep); save(); }
     renderInfo();
   }
 
@@ -307,9 +313,14 @@ details[open].card > summary::after { content: "－"; }
     if (R && now < R.next) return false;           // the source has nothing newer yet
     return now - tried >= RETRY;                    // don't keep asking after a failure
   }
+  function note(t) { $("note").textContent = t; }
   function update(force) {
-    if (busy || (force ? Date.now() - tried < 60e3 : !due())) return;   // the button too waits a minute between tries
+    if (busy) return;
+    if (force && Date.now() - tried < 60e3) { note("剛剛才檢查過，過一分鐘再試。"); return; }   // the button too waits a minute between tries
+    if (!force && !due()) return;
+    var had = R && R.updated;
     busy = true; tried = Date.now(); write(RKEY + "-tried", tried);
+    if (force) note("");
     $("refresh").disabled = true;
     renderInfo();
     getJSON(ER_URL).then(fromER).catch(function () { return fetchFA(0); }).then(function (r) {
@@ -317,7 +328,8 @@ details[open].card > summary::after { content: "－"; }
       else R.next = r.next;
       write(RKEY, R);
       renderAddSel();
-    }, function () {}).then(function () {
+      if (force) note(R.updated !== had ? "已換成最新的匯率。" : "已經是最新的匯率了" + (R.src === "er" ? "，下次更新約 " + when(R.next) + "。" : "。"));
+    }, function () { if (force) note("現在抓不到新匯率，等一下再試。"); }).then(function () {
       busy = false;
       $("refresh").disabled = false;
       render();
