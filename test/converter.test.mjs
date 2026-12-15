@@ -1,0 +1,172 @@
+// Drives index.html in Chromium with a fake clock (Asia/Taipei) and stubbed rate sources, and reads what the
+// page shows. Run with `npm test` (see CLAUDE.md, Testing). No request leaves the machine: every rate URL is routed.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".webmanifest": "application/manifest+json", ".png": "image/png" };
+let server, base, browser;
+
+before(async () => {
+  server = http.createServer((req, res) => {
+    const p = decodeURIComponent(req.url.split("?")[0]);
+    const file = path.join(root, p === "/" ? "index.html" : p);
+    fs.readFile(file, (err, data) => {
+      res.writeHead(err ? 404 : 200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" });
+      res.end(data);
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  base = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  server?.close();
+});
+
+const at = (local) => new Date(`${local}+08:00`);
+const unix = (local) => Math.floor(at(local).getTime() / 1000);
+// Made-up round rates (1 USD = ...): easy to check by hand.
+const RATES = { USD: 1, TWD: 32, JPY: 150, CNY: 7.2, EUR: 0.9, KRW: 1400, HKD: 7.8, GBP: 0.8 };
+const er = (updated, next, rates = RATES) => ({
+  result: "success", time_last_update_unix: unix(updated), time_next_update_unix: unix(next), base_code: "USD", rates,
+});
+const fa = (date, rates = RATES) => ({
+  date, usd: Object.fromEntries(Object.entries({ ...rates, BTC: 0.00001 }).map(([k, v]) => [k.toLowerCase(), v])),
+});
+
+/**
+ * Opens the page at `time` in `context` (a new one when not given) with the rate sources answering `answers`
+ * ({ er, jsd, pages }: a body, or a status number for an error). Returns the page, the request counts and a reader.
+ */
+async function open(time, answers, context) {
+  context ??= await browser.newContext({ serviceWorkers: "block", timezoneId: "Asia/Taipei" });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const hits = { er: 0, jsd: 0, pages: 0 };
+  const route = (name) => async (r) => {
+    hits[name]++;
+    const a = answers[name];
+    if (a === undefined || typeof a === "number") await r.fulfill({ status: a ?? 503, body: "error" });
+    else await r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(a) });
+  };
+  await page.route("https://open.er-api.com/**", route("er"));
+  await page.route("https://cdn.jsdelivr.net/**", route("jsd"));
+  await page.route("https://latest.currency-api.pages.dev/**", route("pages"));
+  await page.clock.install({ time: at(time) });
+  await page.goto(base);
+  await page.clock.runFor(500);
+  await page.waitForFunction(() => !document.getElementById("refresh").disabled);
+  const val = (c) => page.inputValue(`#in-${c}`);
+  const text = (id) => page.textContent(`#${id}`);
+  return { page, context, hits, errors, val, text };
+}
+
+test("first open fetches the day's rates and converts 1,000 TWD into every row", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  assert.equal(p.hits.er, 1);
+  assert.equal(await p.val("TWD"), "1,000");
+  assert.equal(await p.val("USD"), "31.25");
+  assert.equal(await p.val("JPY"), "4,688");        // yen has no decimals
+  assert.equal(await p.val("EUR"), "28.13");
+  assert.equal(await p.text("rate-USD"), "1 USD ≈ 32 TWD");
+  assert.equal(await p.text("rate-JPY"), "100 JPY ≈ 21.33 TWD");
+  assert.equal(await p.text("rate-TWD"), "");
+  assert.match(await p.text("when"), /匯率更新於 12\/15（二）08:00/);
+  assert.match(await p.text("src"), /Exchange Rate API/);
+  assert.deepEqual(p.errors, []);
+  await p.context.close();
+});
+
+test("typing in any row converts the others right away (full-width digits too)", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  await p.page.fill("#in-USD", "100");
+  assert.equal(await p.val("TWD"), "3,200");
+  assert.equal(await p.val("JPY"), "15,000");
+  assert.equal(await p.val("KRW"), "140,000");
+  await p.page.fill("#in-JPY", "１０００");
+  assert.equal(await p.val("TWD"), "213.33");
+  assert.equal(await p.val("USD"), "6.67");
+  await p.page.fill("#in-JPY", "abc");
+  assert.equal(await p.val("TWD"), "");
+  await p.context.close();
+});
+
+test("rates are fetched once a day: reopening before the source's next update asks nothing", async () => {
+  const answers = { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") };
+  const p = await open("2026-12-15T09:00:00", answers);
+  await p.page.fill("#in-USD", "10");
+  await p.page.close();
+  const again = await open("2026-12-15T22:00:00", answers, p.context);
+  assert.equal(again.hits.er, 0);
+  assert.equal(await again.val("USD"), "10");        // the last amount and row are kept
+  assert.equal(await again.val("TWD"), "320");
+  await again.page.close();
+  answers.er = er("2026-12-16T08:00:02", "2026-12-17T08:10:00", { ...RATES, TWD: 31 });
+  const next = await open("2026-12-16T09:00:00", answers, p.context);
+  assert.equal(next.hits.er, 1);
+  assert.equal(await next.val("TWD"), "310");
+  assert.match(await next.text("when"), /12\/16（三）08:00/);
+  await next.context.close();
+});
+
+test("when the main source fails, the backup source is used (and its second address)", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: 429, jsd: 500, pages: fa("2026-12-15") });
+  assert.deepEqual([p.hits.er, p.hits.jsd, p.hits.pages], [1, 1, 1]);
+  assert.equal(await p.val("USD"), "31.25");
+  assert.match(await p.text("src"), /fawazahmed0/);
+  assert.match(await p.text("when"), /匯率日期 12\/15（二），/);
+  const options = await p.page.$$eval("#addSel option", (os) => os.map((o) => o.value));
+  assert.ok(options.includes("GBP"));
+  assert.ok(!options.includes("BTC"));                // codes without a currency name aren't offered
+  await p.context.close();
+});
+
+test("with no network the saved rates keep working, marked as old after two days", async () => {
+  const answers = { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") };
+  const p = await open("2026-12-15T09:00:00", answers);
+  await p.page.close();
+  answers.er = 503;
+  const later = await open("2026-12-18T12:00:00", answers, p.context);
+  assert.equal(later.hits.er, 1);
+  assert.equal(later.hits.jsd, 1);
+  assert.equal(await later.val("USD"), "31.25");
+  assert.match(await later.text("when"), /這是 3 天前的匯率/);
+  // a failed try waits 15 minutes before the next one
+  await later.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await later.page.clock.runFor(1000);
+  assert.equal(later.hits.er, 1);
+  await later.context.close();
+});
+
+test("nothing saved and no network: says so, and the rows stay empty", async () => {
+  const p = await open("2026-12-15T09:00:00", {});
+  assert.equal(await p.val("USD"), "");
+  assert.match(await p.text("when"), /還沒有匯率資料/);
+  assert.deepEqual(p.errors, []);
+  await p.context.close();
+});
+
+test("my currencies: add, move to the top as the home currency, remove", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  await p.page.click("#setBox summary");
+  await p.page.selectOption("#addSel", "GBP");
+  await p.page.click("#addBtn");
+  assert.equal(await p.val("GBP"), "25");
+  const codes = () => p.page.$$eval("#list .row", (rs) => rs.map((r) => r.dataset.c));
+  assert.equal((await codes()).at(-1), "GBP");
+  await p.page.click('button[aria-label="USD 往上移"]');
+  assert.deepEqual((await codes()).slice(0, 2), ["USD", "TWD"]);
+  assert.equal(await p.text("rate-TWD"), "100 TWD ≈ 3.125 USD");
+  await p.page.click('button[aria-label="移除 JPY"]');
+  assert.ok(!(await codes()).includes("JPY"));
+  await p.context.close();
+});

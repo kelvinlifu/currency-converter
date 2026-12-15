@@ -1,0 +1,34 @@
+# currency-converter
+
+匯率換算機: type an amount in any currency's row and every other row shows it converted; the rates update once a day. A static PWA built like salary-meter (薪水跳表機): no build and no npm for the page itself (`package.json` is only for the tests): `index.html` (all HTML, CSS and JS), `sw.js` (offline), `manifest.webmanifest`, `icons/`. GitHub Pages publishes `main` to https://kelvinlifu.github.io/currency-converter/. Not one of the seven personal apps (no hub, no SQLite, no PIN).
+
+## Working with the user
+
+- Reply in Traditional Chinese; UI text is Traditional Chinese.
+- Open changes as a PR; merging publishes them (Pages redeploys `main`), so merge when the user says so.
+
+## Writing code
+
+- Simplest thing that works; surgical changes that match the surrounding style (ES5 `var` and `function`, one IIFE, `$()` for `getElementById`).
+- Reproduce a bug as a failing test first.
+
+## Testing
+
+`test/converter.test.mjs` (node:test + Playwright, a devDependency) serves the folder on a free port, opens it in Chromium in Asia/Taipei with service workers blocked and a fake clock, and answers the rate sources with `page.route` (no request leaves the machine). `test/sw.test.mjs` runs `sw.js` in node with stubbed `caches` / `fetch`.
+
+```bash
+npm install --ignore-scripts   # once; Playwright's Chromium must be installed (npx playwright install chromium)
+npm test
+```
+
+## Design
+
+- `localStorage`: `currency-converter-v1` holds `{ list, active, amount }` (the currencies in order, the row last typed in, its text); `currency-converter-rates` holds `{ rates, updated, next, src }` with `rates` per 1 USD; `currency-converter-rates-tried` the time of the last fetch attempt.
+- The first currency in `list` is the home currency (default TWD): the small line under every other row is `unit X ≈ n home`, `unit` the first of 1 / 100 / 1000 / 10000 that gives at least 1.
+- Rates are fetched from the browser: ExchangeRate-API's open access endpoint (`https://open.er-api.com/v6/latest/USD`, no key, updates once a day, attribution link required on the page, asks clients to fetch about once a day; too many requests get HTTP 429 for 20 minutes). When it fails, the fallback is fawazahmed0/exchange-api (`usd.min.json` on jsDelivr, then on `latest.currency-api.pages.dev`; lowercase codes, also crypto, which is filtered out because `Intl.DisplayNames` has no name for it). `update()` runs on open, when the page comes back, when the network returns and hourly, but only fetches once `Date.now()` passes the source's `next` (ExchangeRate-API's `time_next_update_unix`; the fallback has none, so 6 hours), and waits 15 minutes after a failed try; the 檢查有沒有新匯率 button fetches at most once a minute. Older data never replaces newer.
+- Amounts are typed as text with `inputmode="decimal"`; `parse()` accepts commas and full-width digits. Decimals follow `Intl.NumberFormat`'s currency digits (JPY / KRW none).
+- The rates are mid-market rates, not a bank's buy / sell price; the page says so.
+
+## Releasing
+
+`sw.js` serves the app network-first with a 3-second fallback to the cache (same as salary-meter); it leaves the rate sources alone (they are cached in `localStorage`). Bump `CACHE` in `sw.js` when the cached files change.
