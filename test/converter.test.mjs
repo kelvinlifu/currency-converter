@@ -222,6 +222,16 @@ test("a price pasted with its currency sign still converts, and a worked-out amo
   assert.equal(await p.val("TWD"), "273.07");
   await p.page.fill("#in-USD", "US$100");
   assert.equal(await p.val("TWD"), "3,200");
+  await p.page.fill("#in-EUR", "€12,99");             // a comma then one or two digits is a decimal comma, as in much of Europe
+  assert.equal(await p.val("TWD"), "461.87");
+  await p.page.fill("#in-EUR", "1.234,56");
+  assert.equal(await p.val("TWD"), "43,895.47");
+  await p.page.fill("#in-USD", "USD 12.99");          // a currency code or Chinese name is dropped too
+  assert.equal(await p.val("TWD"), "415.68");
+  await p.page.fill("#in-USD", "5 美元");
+  assert.equal(await p.val("TWD"), "160");
+  await p.page.fill("#in-TWD", "1,200 新台幣");
+  assert.equal(await p.val("USD"), "37.5");
   await p.page.fill("#in-JPY", "1000÷3");             // yen has no decimals
   assert.equal(await p.text("rate-JPY"), "= 333 JPY");
   await p.page.locator("#in-JPY").blur();

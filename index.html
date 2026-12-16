@@ -146,7 +146,14 @@ details[open].card > summary::after { content: "－"; }
   // while typing, a trailing operator or bracket is left out ("1200+" counts as 1200) and an open bracket counts as closed.
   function clean(s) {
     return String(s).replace(/[！-～]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xfee0); })
-      .replace(/。/g, ".").replace(/[$¥￥€£₩元円圓]|NT|US|HK|RMB/gi, "").replace(/[×xX]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/[,\s]/g, "");
+      .replace(/。/g, ".").replace(/[$¥￥€£₩]|[a-z]{2,}|[\u3400-\u9fff]/gi, "").replace(/[×xX]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-")
+      .replace(/\s/g, "").replace(/\d[\d.,]*/g, decimalComma).replace(/,/g, "");
+  }
+  // "12,99" and "1.234,56" (a last comma followed by one or two digits, as much of Europe writes cents) are decimals; "1,200" stays twelve hundred.
+  function decimalComma(n) {
+    var c = n.lastIndexOf(",");
+    if (c < n.lastIndexOf(".") || !/^,\d{1,2}$/.test(n.slice(c))) return n;
+    return n.slice(0, c).replace(/[.,]/g, "") + "." + n.slice(c + 1);
   }
   function isSum(s) { return /[-+*/(]/.test(clean(s).replace(/^-/, "")); }
   function parse(text) {
