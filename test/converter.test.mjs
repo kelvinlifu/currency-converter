@@ -130,6 +130,19 @@ test("when the main source fails, the backup source is used (and its second addr
   await p.context.close();
 });
 
+test("an older day from the backup source (a stale cache) never replaces newer rates", async () => {
+  const answers = { er: 429, jsd: fa("2026-12-16", { ...RATES, TWD: 31 }) };
+  const p = await open("2026-12-16T09:00:00", answers);
+  await p.page.fill("#in-USD", "10");
+  await p.page.close();
+  answers.jsd = fa("2026-12-15");                    // a cache still serving yesterday's file
+  const later = await open("2026-12-16T16:00:00", answers, p.context);
+  assert.equal(later.hits.jsd, 1);
+  assert.equal(await later.val("TWD"), "310");
+  assert.match(await later.text("when"), /匯率日期 12\/16（三），/);
+  await later.context.close();
+});
+
 test("with no network the saved rates keep working, marked as old after two days", async () => {
   const answers = { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") };
   const p = await open("2026-12-15T09:00:00", answers);

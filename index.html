@@ -331,7 +331,7 @@ details[open].card > summary::after { content: "－"; }
     $("refresh").disabled = true;
     renderInfo();
     getJSON(ER_URL).then(fromER).catch(function () { return fetchFA(0); }).then(function (r) {
-      if (!R || r.updated >= R.updated || r.src === R.src) R = r;   // never step back to an older day
+      if (!R || r.updated >= R.updated) R = r;   // never step back to an older day, whichever source answered
       else R.next = r.next;
       write(RKEY, R);
       renderAddSel();
