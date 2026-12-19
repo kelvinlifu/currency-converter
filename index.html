@@ -3,84 +3,96 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d141b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0b1220">
 <meta name="description" content="輸入金額馬上換算各國貨幣，匯率每天更新一次">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="匯率換算">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>匯率換算機</title>
 <style>
-/* One column: a row per currency, each one an input - type in any row and the others follow. Settings folded at the bottom. */
+/* One column: a row per currency, each one an input - type in any row and the others follow. Settings folded at the bottom.
+   Look: 夜空玻璃, same as the 作品總覽 page: always dark, a deep-blue gradient, frosted-glass cards, the tool's own blue. */
 :root {
-  --bg: #eef1f4; --panel: #ffffff; --ink: #18212b; --muted: #5d6b79; --line: #d6dde4;
-  --accent: #2f6fb0; --accent-soft: #dbe8f5; --gold: #b8860b; --warn: #b5462f;
-  --font: "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
-  --num: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #0d141b; --panel: #151f29; --ink: #e6ecf2; --muted: #93a3b3; --line: #26333f; --accent: #6fa8e0; --accent-soft: #1c3247; --gold: #ffd166; --warn: #ff8a6b; color-scheme: dark; }
+  --ground: #070b14; --panel: rgba(255, 255, 255, .08); --field: rgba(255, 255, 255, .06); --ink: #f2f5fa; --muted: #9fb0c8; --line: rgba(255, 255, 255, .12);
+  --brand: #2f6fff; --accent: #8db0ff; --accent-soft: rgba(141, 176, 255, .15); --gold: #ffd166; --warn: #ff8a6b;
+  --font: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5; }
+html { background: var(--ground); }
+body {
+  margin: 0; min-height: 100vh; color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5;
+  background: radial-gradient(120% 60% at 15% 0%, #1d3a6b 0%, #0b1220 58%, #070b14 100%) fixed, var(--ground);
+}
 .wrap {
   max-width: 560px; margin: 0 auto;
   padding: max(20px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(40px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   display: flex; flex-direction: column; gap: 16px;
 }
-header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-h1 { font-size: 1.15rem; margin: 0; letter-spacing: .04em; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 16px; display: flex; flex-direction: column; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ttl { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ico { width: 44px; height: 44px; flex: none; border-radius: 30%; background: var(--brand); color: #fff; padding: 9px; box-shadow: 0 8px 18px rgba(0, 0, 0, .35); }
+.ico svg { display: block; width: 100%; height: 100%; }
+h1 { font-size: 1.3rem; margin: 0; letter-spacing: .02em; line-height: 1.2; }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 4px 16px; display: flex; flex-direction: column;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
 .row { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 .row:first-child { border-top: none; }
 .row .cur { display: flex; flex-direction: column; line-height: 1.2; }
-.row .code { font-family: var(--num); font-weight: 700; font-size: 1.05rem; letter-spacing: .04em; }
-.row .name { font-size: .78rem; color: var(--muted); }
+.row .code { font-weight: 800; font-size: 1.1rem; letter-spacing: .03em; }
+.row .name { font-size: .8rem; color: var(--muted); }
 .row input {
-  width: 100%; min-width: 0; font-family: var(--num); font-variant-numeric: tabular-nums; font-size: 1.35rem; text-align: right;
-  color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; min-height: 44px;
+  width: 100%; min-width: 0; font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 1.45rem; font-weight: 600; text-align: right;
+  color: var(--ink); background: transparent; border: 2px solid transparent; border-radius: 12px; padding: 5px 9px; min-height: 46px;
 }
 .row input:focus { outline: none; border-color: var(--accent); background: var(--accent-soft); }
 .row.active .code { color: var(--accent); }
-.ops { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: flex-end; padding-top: 6px; }
-.ops button { font: inherit; font-family: var(--num); font-size: 1.05rem; min-width: 44px; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--accent-soft); color: var(--ink); cursor: pointer; }
-.row .rate { grid-column: 2; text-align: right; font-size: .78rem; color: var(--muted); font-family: var(--num); padding-right: 9px; min-height: 1.2em; }
-.info { font-size: .82rem; color: var(--muted); display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
+.ops { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: flex-end; padding-top: 8px; }
+.ops button { font: inherit; font-size: 1.1rem; font-weight: 600; min-width: 44px; min-height: 40px; border: none; border-radius: 10px; background: rgba(255, 255, 255, .11); color: var(--ink); cursor: pointer; }
+.ops button:active { background: var(--accent-soft); }
+.row .rate { grid-column: 2; text-align: right; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; padding-right: 11px; min-height: 1.2em; }
+.info { font-size: .82rem; color: var(--muted); display: flex; flex-direction: column; gap: 4px; padding: 0 6px; }
 .info .stale { color: var(--warn); font-weight: 700; }
 .info a { color: var(--accent); }
-.linkbtn { font: inherit; font-size: .85rem; background: none; border: none; color: var(--accent); cursor: pointer; padding: 10px 4px; min-height: 44px; text-decoration: underline; }
-.linkbtn:disabled { color: var(--muted); cursor: default; text-decoration: none; }
-details.card { padding: 4px 16px 12px; }
-details.card > summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.linkbtn { font: inherit; font-size: .88rem; font-weight: 600; background: none; border: none; color: var(--accent); cursor: pointer; padding: 10px 4px; min-height: 44px; }
+.linkbtn:disabled { color: var(--muted); cursor: default; }
+header .linkbtn { padding: 0 16px; min-height: 38px; border-radius: 99px; background: rgba(255, 255, 255, .12); color: var(--ink); }
+details.card { padding: 4px 16px 14px; }
+details.card > summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
 details.card > summary::-webkit-details-marker { display: none; }
 details.card > summary::after { content: "＋"; color: var(--muted); }
 details[open].card > summary::after { content: "－"; }
-.mine { list-style: none; margin: 0 0 8px; padding: 0; }
-.mine li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); min-height: 44px; }
+.mine { list-style: none; margin: 0 0 10px; padding: 0; }
+.mine li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); min-height: 46px; }
 .mine li span { flex: 1; }
-.mine li b { font-family: var(--num); margin-right: 8px; }
+.mine li b { margin-right: 8px; }
 .mine button, .add button, .add select {
-  font: inherit; font-size: .9rem; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; min-height: 40px; min-width: 40px; cursor: pointer;
+  font: inherit; font-size: .9rem; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 10px; min-height: 40px; min-width: 40px; cursor: pointer;
 }
 .mine button:disabled { opacity: .35; cursor: default; }
 .add { display: flex; gap: 8px; }
-.add select { flex: 1; min-width: 0; padding: 0 8px; font-size: 16px; }
-.add button { padding: 0 16px; }
-.fee { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-.fee input { width: 5em; font: inherit; font-size: 16px; text-align: right; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 40px; background: var(--panel); color: var(--ink); }
+.add select { flex: 1; min-width: 0; padding: 0 10px; font-size: 16px; }
+select option { background: #16203a; color: var(--ink); }
+.add button { padding: 0 18px; border: none; border-radius: 99px; background: #fff; color: #0b1220; font-weight: 800; }
+.fee { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.fee input { width: 5em; font: inherit; font-size: 16px; text-align: right; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; min-height: 40px; background: var(--field); color: var(--ink); }
 .hint { font-size: .8rem; color: var(--muted); margin: 6px 0 0; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 3px solid #ffb400; outline-offset: 2px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><h1>匯率換算機</h1><button type="button" class="linkbtn" id="clear">清除</button></header>
+  <header>
+    <div class="ttl"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="6"/><circle cx="15.5" cy="15.5" r="6"/><path d="M9 6.2v5.6M10.6 7.2H8.4a1.1 1.1 0 0 0 0 2.2h1.2a1.1 1.1 0 0 1 0 2.2H7.4"/></svg></span><h1>匯率換算機</h1></div>
+    <button type="button" class="linkbtn" id="clear">清除</button>
+  </header>
 
   <div class="card" id="list" role="group" aria-label="各幣別金額"></div>
 
