@@ -31,7 +31,7 @@ npm test
 - Amounts: currency signs ($ ¥ ￥ € £ ₩), letter codes (two or more letters: NT, US, USD, RMB…) and Chinese characters (元, 美元, 新台幣…) are dropped, so a pasted price converts; a single `x` stays as times. A last comma followed by one or two digits is a decimal comma (`€12,99`, `1.234,56`); other commas are thousands separators. A worked-out amount (a sum) rounds to the currency's decimals; a typed plain number stays as typed.
 - Focusing a row selects all of it (again after a tick, because iPhone drops the first select()) and scrolls the + − × ÷ keys into view once the keyboard is up.
 - The 檢查有沒有新匯率 button writes what it found in `#note`: newer rates, already the newest (with the next update time), couldn't fetch, or checked less than a minute ago.
-- iOS status bar style is `default`: `black-translucent` draws white text over the light page.
+- Look (Dec 2026, his pick 「A 夜空玻璃」, the same style as his 作品總覽 page): always dark, a deep-blue radial gradient, frosted-glass cards (`backdrop-filter`), the tool's own blue `#2f6fff` for the icon, `#8db0ff` for accents, system fonts only (no web font, so it stays offline-ready). iOS status bar style is `black` (the page is always dark); `theme-color` and the manifest colours are `#0b1220`.
 - Ideas borrowed (ideas only, no code) from other open-source converters, Dec 2026: the calculator from Oztechan/CCC and sal0max/currencies, the fee from sal0max/currencies. Looked at and left out: rate history charts (needs a history source with TWD), flag emoji (Windows shows two letters instead), location-based currency (GoogleChromeLabs/sample-currency-converter), several rate providers to pick from.
 - The rates are mid-market rates, not a bank's buy / sell price; the page says so.
 
