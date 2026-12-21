@@ -42,3 +42,15 @@ test("an error with nothing cached is still shown", async () => {
 test("the rate sources are left to the network (not answered by the worker)", async () => {
   assert.equal(await respond("https://open.er-api.com/v6/latest/USD", res(200, "{}"), {}), undefined);
 });
+
+test("activate removes only this app's old caches (the other kelvinlifu.github.io apps share the origin's caches)", async () => {
+  const handlers = {}, deleted = [];
+  const caches = { keys: async () => ["currency-converter-v5", "currency-converter-v6", "currency-converter-v7", "salary-meter-v23", "file-converter-v3", "file-converter-ffmpeg-core-0.12.10"], delete: async (k) => { deleted.push(k); return true; } };
+  const self = { addEventListener: (t, f) => { handlers[t] = f; }, clients: { claim: () => {} } };
+  vm.runInNewContext(src, { self, caches, location: { origin: ORIGIN }, URL, Promise, setTimeout });
+  let wait;
+  handlers.activate({ waitUntil: (p) => { wait = p; } });
+  await wait;
+  const keep = vm.runInNewContext(src + ";CACHE", { self: { addEventListener() {} } });
+  assert.deepEqual(deleted.sort(), ["currency-converter-v5", "currency-converter-v6", "currency-converter-v7"].filter((k) => k !== keep));
+});

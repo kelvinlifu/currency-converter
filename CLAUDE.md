@@ -37,4 +37,4 @@ npm test
 
 ## Releasing
 
-`sw.js` serves the app network-first with a 3-second fallback to the cache (same as salary-meter); it leaves the rate sources alone (they are cached in `localStorage`). Bump `CACHE` in `sw.js` when the cached files change.
+`sw.js` serves the app network-first with a 3-second fallback to the cache (same as salary-meter); it leaves the rate sources alone (they are cached in `localStorage`). Bump `CACHE` in `sw.js` when the cached files change. `activate` drops only caches named `currency-converter-…`: salary-meter and file-converter live on the same origin (kelvinlifu.github.io) and share its Cache Storage.
