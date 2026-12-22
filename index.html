@@ -278,8 +278,13 @@ select option { background: #16203a; color: var(--ink); }
     var d = new Date(ms);
     return (d.getMonth() + 1) + "/" + d.getDate() + "（" + "日一二三四五六"[d.getDay()] + "）" + (dateOnly ? "" : pad(d.getHours()) + ":" + pad(d.getMinutes()));
   }
+  var infoKey = "";
   function renderInfo() {
     var w = $("when"), s = $("src");
+    // Only when what it says changed: the block is aria-live, and render() calls this on every keystroke, so a screen reader would read it out again each time
+    var key = R ? [R.updated, R.src, Math.floor((Date.now() - R.updated) / 864e5), navigator.onLine].join() : "none " + busy;
+    if (key === infoKey) return;
+    infoKey = key;
     if (!R) {
       w.textContent = busy ? "正在抓今天的匯率…" : "還沒有匯率資料，連上網路後會自動抓。";
       s.textContent = "";

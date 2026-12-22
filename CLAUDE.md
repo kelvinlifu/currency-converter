@@ -33,6 +33,7 @@ npm test
 - The 檢查有沒有新匯率 button writes what it found in `#note`: newer rates, already the newest (with the next update time), couldn't fetch, or checked less than a minute ago.
 - Look (Dec 2026, his pick 「A 夜空玻璃」, the same style as his 作品總覽 page): always dark, a deep-blue radial gradient, frosted-glass cards (`backdrop-filter`), the tool's own blue `#2f6fff` for the icon, `#8db0ff` for accents, system fonts only (no web font, so it stays offline-ready). iOS status bar style is `black` (the page is always dark); `theme-color` and the manifest colours are `#0b1220`.
 - Ideas borrowed (ideas only, no code) from other open-source converters, Dec 2026: the calculator from Oztechan/CCC and sal0max/currencies, the fee from sal0max/currencies. Looked at and left out: rate history charts (needs a history source with TWD), flag emoji (Windows shows two letters instead), location-based currency (GoogleChromeLabs/sample-currency-converter), several rate providers to pick from.
+- The info block under the rows is `aria-live`: `renderInfo()` (called on every keystroke by `render()`) rewrites `#when` / `#src` only when what they say changes, so a screen reader doesn't read the rate date out again on each key.
 - The rates are mid-market rates, not a bank's buy / sell price; the page says so.
 
 ## Releasing

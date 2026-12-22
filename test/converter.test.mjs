@@ -100,6 +100,20 @@ test("typing in any row converts the others right away (full-width digits too)",
   await p.context.close();
 });
 
+test("typing doesn't rewrite the rate date line, which a screen reader would read out again (aria-live)", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  await p.page.evaluate(() => { window.whenNode = document.getElementById("when").firstChild; window.srcNode = document.getElementById("src").firstChild; });
+  await p.page.fill("#in-USD", "12");
+  assert.equal(await p.val("TWD"), "384");
+  assert.equal(await p.page.evaluate(() => document.getElementById("when").firstChild === window.whenNode && document.getElementById("src").firstChild === window.srcNode), true);
+  // It still changes when what it says does: going offline
+  await p.context.setOffline(true);
+  await p.page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  assert.match(await p.text("when"), /目前離線/);
+  assert.deepEqual(p.errors, []);
+  await p.context.close();
+});
+
 test("rates are fetched once a day: reopening before the source's next update asks nothing", async () => {
   const answers = { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") };
   const p = await open("2026-12-15T09:00:00", answers);
