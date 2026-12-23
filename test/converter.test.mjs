@@ -440,6 +440,16 @@ test("我的幣別's fold mark is a drawn ＋ / － line icon, not the font's fu
   await p.context.close();
 });
 
+test("buttons, the + − × ÷ keys and the fold line aren't selected by a long press; amounts and rate lines still are", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  await p.page.click(".row input");
+  const sel = (q) => p.page.$eval(q, (e) => getComputedStyle(e).userSelect);
+  for (const q of [".ops button", "#clear", "#refresh", "#addBtn", "#setBox > summary"]) assert.equal(await sel(q), "none", q);
+  for (const q of [".row .code", ".row .rate", ".row input", "#when", "#fee"]) assert.notEqual(await sel(q), "none", q);
+  assert.deepEqual(p.errors, []);
+  await p.context.close();
+});
+
 // What runs past its card or off the page, or is squeezed to a sliver (a word a character to a line), read in the page.
 // A phone zoomed to 150 % / 200 % is the same page at 2/3 / 1/2 the width in CSS px (390 -> 260 / 195).
 const OVERFLOW = () => {

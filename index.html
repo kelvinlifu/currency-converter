@@ -93,6 +93,9 @@ select option { background: #16203a; color: var(--ink); }
 .fee input { width: 5em; font: inherit; font-size: 16px; text-align: right; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; min-height: 40px; background: var(--field); color: var(--ink); }
 .fee input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }   /* the same focus look as the amount rows (a 2 px accent edge), not the buttons' amber ring */
 .hint { font-size: .8rem; color: var(--muted); margin: 6px 0 0; }
+/* Controls aren't text to copy: a long press or a quick second tap on a button (the + − × ÷ keys, 清除金額, 加入) or the fold line doesn't
+   paint it blue as a selection. The amounts, the rate lines and the rate date stay selectable; no text field sits inside these. */
+button, summary { -webkit-user-select: none; user-select: none; }
 :focus-visible { outline: 3px solid #ffb400; outline-offset: 2px; }
 /* A mouse gets the same feedback a tap gets from :active (no hover look on phones, where it would stick) */
 @media (hover: hover) {
