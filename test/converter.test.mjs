@@ -439,3 +439,48 @@ test("我的幣別's fold mark is a drawn ＋ / － line icon, not the font's fu
   assert.deepEqual(p.errors, []);
   await p.context.close();
 });
+
+// What runs past its card or off the page, or is squeezed to a sliver (a word a character to a line), read in the page.
+// A phone zoomed to 150 % / 200 % is the same page at 2/3 / 1/2 the width in CSS px (390 -> 260 / 195).
+const OVERFLOW = () => {
+  const out = [], vw = document.documentElement.clientWidth;
+  if (document.documentElement.scrollWidth > vw + 1) out.push(`page ${document.documentElement.scrollWidth} px wide in ${vw}`);
+  const name = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).join(".") : "") + ` "${e.textContent.trim().slice(0, 12)}"`;
+  for (const e of document.querySelectorAll(".wrap *")) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height || e.closest("[hidden], option")) continue;
+    const box = e.parentElement.closest(".card, header");
+    if (box) {
+      const b = box.getBoundingClientRect();
+      if (r.right > b.right + 1 || r.left < b.left - 1) out.push(`${name(e)} ${Math.round(r.left)}–${Math.round(r.right)} outside ${Math.round(b.left)}–${Math.round(b.right)}`);
+    }
+    const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length >= 2);
+    const fs = parseFloat(getComputedStyle(e).fontSize);
+    if (own && r.width < fs * 2.5) out.push(`${name(e)} squeezed to ${Math.round(r.width)} px`);
+    if (e.tagName === "INPUT" && e.type === "text" && e.scrollWidth > e.clientWidth + 1) out.push(`${name(e)} value cut: ${e.scrollWidth} in ${e.clientWidth}`);
+  }
+  return out;
+};
+
+test("zoomed to 150 % and 200 % on a phone (260 / 195 px), the rows, keys and settings stay inside their cards; 320 px is as before", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  await p.page.evaluate(() => { document.getElementById("setBox").open = true; });
+  await p.page.fill("#fee", "1.5");
+  await p.page.focus("#in-TWD");
+  await p.page.keyboard.type("31234");   // replaces the selected 1,000: 976.06 in USD, 1,366,475 in KRW
+  for (const width of [260, 195]) {
+    await p.page.setViewportSize({ width, height: Math.round(width * 844 / 390) });
+    const bad = await p.page.evaluate(OVERFLOW);
+    assert.deepEqual(bad, [], `at ${width} px:\n` + bad.join("\n"));
+  }
+  // At 320 px the code and amount still share a row, and the keys one line
+  await p.page.setViewportSize({ width: 320, height: 640 });
+  const row = await p.page.evaluate(() => {
+    const r = document.querySelector('.row[data-c="USD"]'), keys = [...document.querySelectorAll(".ops button")].map((b) => Math.round(b.getBoundingClientRect().top));
+    return { code: Math.round(r.querySelector(".code").getBoundingClientRect().top), input: Math.round(r.querySelector("input").getBoundingClientRect().top), keyRows: new Set(keys).size };
+  });
+  assert.ok(Math.abs(row.code - row.input) < 20, JSON.stringify(row));
+  assert.equal(row.keyRows, 1, JSON.stringify(row));
+  assert.deepEqual(p.errors, []);
+  await p.context.close();
+});

@@ -100,6 +100,19 @@ select option { background: #16203a; color: var(--ink); }
   .add button:hover { background: #dfe7f7; }
   .info .linkbtn:not(:disabled):hover { text-decoration: underline; }
 }
+/* Below 300 px - a phone zoomed to 150-200 % (390 px is 260 / 195 px then): side by side, the amount field was left about 40 px wide
+   and 刷卡海外手續費 a character to a line. Here the currency's name goes above its amount, the keys and the header wrap, 我的幣別's buttons go under
+   the currency's name and the fee field under its words. 320 px phones and wider (the narrowest real ones) keep the layout above. */
+@media (max-width: 299px) {
+  header { flex-wrap: wrap; }
+  .row { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  .row input { font-size: 1.25rem; }
+  .row .rate { grid-column: 1; }
+  .ops { flex-wrap: wrap; }
+  .fee { flex-wrap: wrap; }
+  .mine li { flex-wrap: wrap; justify-content: flex-end; padding-block: 6px; }
+  .mine li span { flex-basis: 6em; }
+}
 /* Computer (1024 px and wider): the currency rows on the left, the rate info and 我的幣別 in a 22rem column beside them,
    up to 1040 px in all. Grid placement only, no markup change: below 1024 px this block doesn't apply and the page is the one column above. */
 @media (min-width: 1024px) {
