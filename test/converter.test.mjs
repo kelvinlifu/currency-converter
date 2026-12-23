@@ -255,6 +255,20 @@ test("the + − × ÷ keys show under the row being typed in and add to the end 
   await p.context.close();
 });
 
+test("on a 320 px phone the + − × ÷ ( ) keys fit inside the card", async () => {
+  const context = await browser.newContext({ serviceWorkers: "block", timezoneId: "Asia/Taipei", viewport: { width: 320, height: 640 } });
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") }, context);
+  await p.page.focus("#in-USD");
+  const box = await p.page.evaluate(() => {
+    const ops = document.querySelector(".ops"), keys = ops.querySelectorAll("button");
+    return { right: ops.getBoundingClientRect().right, last: keys[keys.length - 1].getBoundingClientRect().right, first: keys[0].getBoundingClientRect().width, page: document.documentElement.scrollWidth };
+  });
+  assert.ok(box.last <= box.right + 0.5, JSON.stringify(box));
+  assert.ok(box.page <= 320, JSON.stringify(box));
+  assert.ok(box.first >= 36, JSON.stringify(box));   // still a fair tap target
+  await p.context.close();
+});
+
 test("with a card fee set, typing a foreign amount shows what the card charges in the home currency", async () => {
   const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
   assert.equal(await p.text("rate-TWD"), "");

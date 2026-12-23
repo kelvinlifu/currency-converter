@@ -54,3 +54,9 @@ test("activate removes only this app's old caches (the other kelvinlifu.github.i
   const keep = vm.runInNewContext(src + ";CACHE", { self: { addEventListener() {} } });
   assert.deepEqual(deleted.sort(), ["currency-converter-v5", "currency-converter-v6", "currency-converter-v7"].filter((k) => k !== keep));
 });
+
+test("the offline shell holds every icon the manifest names (the maskable one too)", () => {
+  const shell = vm.runInNewContext(src + ";SHELL", { self: { addEventListener() {} } });
+  const manifest = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "manifest.webmanifest"), "utf8"));
+  for (const icon of manifest.icons) assert.ok(shell.includes(icon.src), icon.src);
+});
