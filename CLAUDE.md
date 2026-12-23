@@ -38,6 +38,7 @@ npm test
 - The info block under the rows is `aria-live`: `renderInfo()` (called on every keystroke by `render()`) rewrites `#when` / `#src` only when what they say changes, so a screen reader doesn't read the rate date out again on each key.
 - Screen readers: the + − × ÷ ( ) keys are named 加 / 減 / 乘 / 除 / 左括號 / 右括號, each row's input is described by its small line (`aria-describedby`), and after ↑ / ✕ in 我的幣別 (`renderMine` rebuilds the list) `refocus` puts the focus back on that row's button. A fee that isn't one (letters, negative, 100 % or more) counts as 0 and the field shows 0 on leaving it.
 - Two copies open (the home-screen app and a browser tab, two windows): a `storage` event for `currency-converter-v1` reloads `st` (`loadSt()`) and rebuilds the rows with `render()` (not `render(true)`, which would save and echo it back), so a currency added in one isn't written away by a keystroke in the other; newer rates from the other copy are taken (the same never-older rule as a fetch), and its `-tried` time too, so the two don't both ask the source.
+- Text selection: buttons (the + − × ÷ ( ) keys, 清除金額, 檢查有沒有新匯率, 加入, 我的幣別's ↑ / ✕) and the fold line are `user-select: none`, so a long press or a quick second tap doesn't paint them blue; the amounts, the rate lines and 匯率更新於 stay selectable. No text field sits inside them (iOS won't type into a field inside `user-select: none`) (tested).
 - The rates are mid-market rates, not a bank's buy / sell price; the page says so.
 
 ## Releasing
