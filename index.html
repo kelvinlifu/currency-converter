@@ -97,7 +97,7 @@ select option { background: #16203a; color: var(--ink); }
 <div class="wrap">
   <header>
     <div class="ttl"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="6"/><circle cx="15.5" cy="15.5" r="6"/><path d="M9 6.2v5.6M10.6 7.2H8.4a1.1 1.1 0 0 0 0 2.2h1.2a1.1 1.1 0 0 1 0 2.2H7.4"/></svg></span><h1>匯率換算機</h1></div>
-    <button type="button" class="linkbtn" id="clear">清除</button>
+    <button type="button" class="linkbtn" id="clear">清除金額</button>
   </header>
 
   <div class="card" id="list" role="group" aria-label="各幣別金額"></div>
@@ -115,7 +115,7 @@ select option { background: #16203a; color: var(--ink); }
     <div class="add"><select id="addSel" aria-label="要加入的幣別"></select><button type="button" id="addBtn">加入</button></div>
     <p class="hint">排第一個的是「本國幣」，每一列下方的匯率都換算成它。</p>
     <label class="fee">刷卡海外手續費<input id="fee" type="text" inputmode="decimal" autocomplete="off" aria-describedby="feeHint">%</label>
-    <p class="hint" id="feeHint">台灣的信用卡在國外或用外幣刷，通常會加收約 1.5% 的國外交易服務費（依各卡規定）。填了之後，用外幣輸入金額時，本國幣那一列下面會多一行「刷卡約多少」；填 0 就不顯示。</p>
+    <p class="hint" id="feeHint">台灣的信用卡在國外或用外幣刷，通常會加收約 1.5% 的國外交易服務費（依各卡規定）。填了之後，在外幣那一列輸入金額時，本國幣那一列下面會多一行「刷卡約多少」；填 0 就不顯示。</p>
     <p class="hint">金額可以直接算：輸入時下面會出現 ＋ − × ÷ 鍵，例如 1200+350 或 3000÷4。設定只存在這台裝置的瀏覽器裡。</p>
   </details>
 </div>
@@ -401,7 +401,7 @@ select option { background: #16203a; color: var(--ink); }
     renderAddSel();
   }
   // The list is rebuilt on every change, which drops the keyboard focus: put it on the same button of the row now at i
-  // (button 0 ↑, 1 ×), or the other one when that is off, or the add select
+  // (button 0 ↑, 1 ✕), or the other one when that is off, or the add select
   function refocus(i, which) {
     var li = $("mine").children[Math.min(i, $("mine").children.length - 1)], bs = li ? li.querySelectorAll("button") : [];
     var b = bs[which] && !bs[which].disabled ? bs[which] : bs[1 - which] && !bs[1 - which].disabled ? bs[1 - which] : $("addSel");
