@@ -1,5 +1,5 @@
 // Offline support: the app shell is cached on install. The rates themselves live in localStorage (see index.html).
-const CACHE = "currency-converter-v15";
+const CACHE = "currency-converter-v16";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {

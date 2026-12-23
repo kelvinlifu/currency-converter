@@ -283,7 +283,13 @@ test("on a computer the rows sit on the left with the rate info and settings bes
   assert.equal(b["#setBox"].x, b[".info"].x);
   assert.ok(Math.abs(b["#setBox"].y - b[".info"].bottom - 16) <= 1, JSON.stringify(b));   // straight under the info, one gap
   assert.ok(b.header.w <= 1040 && b.header.w >= b["#list"].w + b[".info"].w, JSON.stringify(b));
+  const infoLook = () => p.page.evaluate(() => { const s = getComputedStyle(document.querySelector(".info")); return { bg: s.backgroundColor, radius: s.borderTopLeftRadius, size: s.fontSize, pad: s.paddingTop }; });
+  let look = await infoLook();
+  assert.notEqual(look.bg, "rgba(0, 0, 0, 0)", JSON.stringify(look));   // a card on a computer
+  assert.deepEqual([look.radius, look.size, look.pad], ["24px", "14.4px", "14px"], JSON.stringify(look));
   await p.page.setViewportSize({ width: 390, height: 844 });
+  look = await infoLook();
+  assert.deepEqual(look, { bg: "rgba(0, 0, 0, 0)", radius: "0px", size: "13.12px", pad: "0px" }, JSON.stringify(look));   // plain small text on a phone, as before
   b = await boxes();
   for (const sel of [".info", "#setBox"]) assert.equal(b[sel].x, b["#list"].x, sel);
   assert.ok(Math.abs(b[".info"].y - b["#list"].bottom - 16) <= 1, JSON.stringify(b));

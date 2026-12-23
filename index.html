@@ -102,6 +102,17 @@ select option { background: #16203a; color: var(--ink); }
   #list { grid-column: 1; grid-row: 2 / span 2; }
   .info { grid-column: 2; grid-row: 2; }
   #setBox { grid-column: 2; grid-row: 3; }
+  /* The rate info is a glass card like the others beside it (on a phone it stays plain small text under the rows),
+     its first line (when the rates are from) in body colour as the card's heading, so the right column weighs about as much as the rows. */
+  .info {
+    font-size: .9rem; gap: 6px; padding: 14px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 24px;
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  }
+  #when { color: var(--ink); font-weight: 700; }
+  .info .linkbtn { text-align: left; padding-left: 0; }
+}
+@media (min-width: 1024px) and (prefers-color-scheme: light) {
+  .info { box-shadow: 0 6px 24px rgba(18, 32, 64, .06); }
 }
 /* Light version: follows the system setting (like salary-meter). Same glass cards and blue; light ground, dark text
    (body text at least 4.5:1 on the cards and the ground). The dark look above stays exactly as it was. */
