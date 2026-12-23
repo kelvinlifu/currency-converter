@@ -313,3 +313,22 @@ test("the check button says what it found", async () => {
   assert.equal(await p.text("note"), "已經是最新的匯率了，下次更新約 12/16（三）08:10。");
   await p.context.close();
 });
+
+test("open in two tabs: a currency added in one shows in the other, and typing there doesn't write it away", async () => {
+  const answers = { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") };
+  const a = await open("2026-12-15T09:00:00", answers);
+  const b = await open("2026-12-15T09:00:00", answers, a.context);
+  await a.page.click("#setBox summary");
+  await a.page.selectOption("#addSel", "GBP");
+  await a.page.click("#addBtn");
+  await b.page.waitForSelector("#in-GBP");
+  assert.equal(await b.val("GBP"), "25");
+  await b.page.fill("#in-USD", "10");
+  const saved = await b.page.evaluate(() => JSON.parse(localStorage.getItem("currency-converter-v1")));
+  assert.equal(saved.list.at(-1), "GBP");
+  assert.equal(saved.amount, "10");
+  await a.page.waitForFunction(() => document.getElementById("in-TWD").value === "320");   // the other tab follows the amount too
+  assert.deepEqual(a.errors, []);
+  assert.deepEqual(b.errors, []);
+  await a.context.close();
+});

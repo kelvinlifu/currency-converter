@@ -130,13 +130,17 @@ select option { background: #16203a; color: var(--ink); }
   function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var st = read(KEY) || {};
-  if (!Array.isArray(st.list) || !st.list.length) st.list = DEFAULT_LIST.slice();
-  if (st.list.indexOf(st.active) < 0) st.active = st.list[0];
-  if (typeof st.amount !== "string") st.amount = "1000";
-  if (!(st.fee >= 0 && st.fee < 100)) st.fee = 0;   // the card's foreign transaction fee, %
-  var R = read(RKEY);
-  if (!R || !R.rates || !R.rates.TWD) R = null;
+  var st;
+  function loadSt() {
+    st = read(KEY) || {};
+    if (!Array.isArray(st.list) || !st.list.length) st.list = DEFAULT_LIST.slice();
+    if (st.list.indexOf(st.active) < 0) st.active = st.list[0];
+    if (typeof st.amount !== "string") st.amount = "1000";
+    if (!(st.fee >= 0 && st.fee < 100)) st.fee = 0;   // the card's foreign transaction fee, %
+  }
+  loadSt();
+  function readRates() { var r = read(RKEY); return r && r.rates && r.rates.TWD ? r : null; }
+  var R = readRates();
   var tried = (read(RKEY + "-tried") || 0);
   var busy = false;
 
@@ -439,6 +443,14 @@ select option { background: #16203a; color: var(--ink); }
   window.addEventListener("online", function () { renderInfo(); update(false); });
   window.addEventListener("offline", renderInfo);
   setInterval(function () { if (!document.hidden) update(false); }, 3600e3);
+  // Open twice (the home-screen app and a browser tab, two windows): each copy keeps what it loaded and saves it whole, so a currency added in one
+  // would be written away by the next keystroke in the other. Take the other copy's save as it comes (render(), not render(true), which would save and echo it back).
+  // Rates: only newer ones, the same rule as a fetch; the time of the last try too, so the two don't both ask the source.
+  window.addEventListener("storage", function (e) {
+    if (e.key === KEY) { loadSt(); $("fee").value = String(st.fee); build(); render(); }
+    else if (e.key === RKEY) { var r = readRates(); if (r && (!R || r.updated >= R.updated)) { R = r; renderAddSel(); render(); } }
+    else if (e.key === RKEY + "-tried") tried = read(e.key) || 0;
+  });
 
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
 })();
