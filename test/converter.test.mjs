@@ -246,6 +246,21 @@ test("amounts can be worked out: 100+50 converts 150, and leaving the row keeps 
   await p.context.close();
 });
 
+test("a small line under a row coming or going (= 1,550 TWD) doesn't move the rows below it", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  const top = () => p.page.$eval('.row[data-c="USD"]', (e) => e.getBoundingClientRect().top);
+  const h = (c) => p.page.$eval(`#rate-${c}`, (e) => e.getBoundingClientRect().height);
+  await p.page.fill("#in-TWD", "1000");
+  assert.equal(await p.text("rate-TWD"), "");
+  const before = await top(), empty = await h("TWD");
+  await p.page.fill("#in-TWD", "1200+350");
+  assert.equal(await p.text("rate-TWD"), "= 1,550 TWD");
+  assert.equal(await h("TWD"), empty);               // an empty line is already one line tall
+  assert.equal(await top(), before);
+  assert.equal(await h("USD"), empty);
+  await p.context.close();
+});
+
 test("the + − × ÷ keys show under the row being typed in and add to the end of what's there", async () => {
   const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
   await p.page.focus("#in-USD");                     // focusing selects 31.25
