@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
+<meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e8eef8" media="(prefers-color-scheme: light)">
 <meta name="description" content="輸入金額馬上換算各國貨幣，匯率每天更新一次">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,7 +16,8 @@
 <title>匯率換算機</title>
 <style>
 /* One column: a row per currency, each one an input - type in any row and the others follow. Settings folded at the bottom.
-   Look: 夜空玻璃, same as the 作品總覽 page: always dark, a deep-blue gradient, frosted-glass cards, the tool's own blue. */
+   Look: 夜空玻璃, same as the 作品總覽 page: a deep-blue gradient, frosted-glass cards, the tool's own blue. Dark is the base;
+   a phone or computer set to light gets the light version at the end (same glass and blue, light ground, dark text). */
 :root {
   --ground: #070b14; --panel: rgba(255, 255, 255, .08); --field: rgba(255, 255, 255, .06); --ink: #f2f5fa; --muted: #9fb0c8; --line: rgba(255, 255, 255, .12);
   --brand: #2f6fff; --accent: #8db0ff; --accent-soft: rgba(141, 176, 255, .15); --gold: #ffd166; --warn: #ff8a6b;
@@ -90,6 +92,27 @@ select option { background: #16203a; color: var(--ink); }
   header .linkbtn:hover, .mine button:hover:not(:disabled), .ops button:hover { background: rgba(255, 255, 255, .18); }
   .add button:hover { background: #dfe7f7; }
   .info .linkbtn:not(:disabled):hover { text-decoration: underline; }
+}
+/* Light version: follows the system setting (like salary-meter). Same glass cards and blue; light ground, dark text
+   (body text at least 4.5:1 on the cards and the ground). The dark look above stays exactly as it was. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground: #eef2f9; --panel: rgba(255, 255, 255, .62); --field: rgba(255, 255, 255, .75); --ink: #121a2b; --muted: #4a5870; --line: rgba(18, 32, 64, .13);
+    --accent: #1a4fc9; --accent-soft: rgba(47, 111, 255, .12); --warn: #a8340f;
+    color-scheme: light;
+  }
+  body { background: radial-gradient(120% 60% at 15% 0%, #d6e2f8 0%, #e8eef8 58%, #f2f5fa 100%) fixed, var(--ground); }
+  .ico { box-shadow: 0 8px 18px rgba(31, 70, 150, .25); }
+  .card { box-shadow: 0 6px 24px rgba(18, 32, 64, .06); }
+  .ops button { background: rgba(18, 32, 64, .07); }
+  header .linkbtn { background: rgba(18, 32, 64, .07); }
+  select option { background: #fff; }
+  .add button { background: #121a2b; color: #fff; }
+  :focus-visible { outline-color: #b35c00; }
+  @media (hover: hover) {
+    header .linkbtn:hover, .mine button:hover:not(:disabled), .ops button:hover { background: rgba(18, 32, 64, .12); }
+    .add button:hover { background: #2a3550; }
+  }
 }
 </style>
 </head>
