@@ -70,8 +70,12 @@ header .linkbtn { padding: 0 16px; min-height: 40px; border-radius: 99px; backgr
 details.card { padding: 4px 16px 14px; }
 details.card > summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
 details.card > summary::-webkit-details-marker { display: none; }
-details.card > summary::after { content: "＋"; color: var(--muted); }
-details[open].card > summary::after { content: "－"; }
+/* The fold mark is a drawn ＋／－ line icon (stroke 2 of 24, like the header's), not the font's full-width character (same in salary-meter, file-converter, quick-order) */
+details.card > summary::after {
+  content: ""; flex: none; width: 18px; height: 18px; background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+details[open].card > summary::after { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E"); }
 .mine { list-style: none; margin: 0 0 10px; padding: 0; }
 .mine li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); min-height: 46px; }
 .mine li span { flex: 1; }
@@ -80,6 +84,7 @@ details[open].card > summary::after { content: "－"; }
   font: inherit; font-size: .9rem; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 10px; min-height: 40px; min-width: 40px; cursor: pointer;
 }
 .mine button:disabled { opacity: .35; cursor: default; }
+.mine button svg { display: block; width: 18px; height: 18px; margin: auto; }   /* ↑ and ✕ are line icons like the header's */
 .add { display: flex; gap: 8px; }
 .add select { flex: 1; min-width: 0; padding: 0 10px; font-size: 16px; }
 select option { background: #16203a; color: var(--ink); }
@@ -421,6 +426,9 @@ select option { background: #16203a; color: var(--ink); }
   }
 
   // ---- settings: my currencies ----
+  // 往上移 / 移除 are line icons drawn like the header's (stroke 2 of 24); the buttons are named by their aria-label
+  var SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  var ICON_UP = SVG + '<path d="M12 19V5M6 11l6-6 6 6"/></svg>', ICON_X = SVG + '<path d="M6 6l12 12M18 6 6 18"/></svg>';
   function renderMine() {
     var ul = $("mine");
     ul.textContent = "";
@@ -431,10 +439,10 @@ select option { background: #16203a; color: var(--ink); }
       sp.firstChild.textContent = c;
       sp.appendChild(document.createTextNode(nameOf(c) + (i === 0 ? "（本國幣）" : "")));
       var up = document.createElement("button");
-      up.type = "button"; up.textContent = "↑"; up.disabled = i === 0; up.setAttribute("aria-label", c + " 往上移");
+      up.type = "button"; up.innerHTML = ICON_UP; up.disabled = i === 0; up.setAttribute("aria-label", c + " 往上移");
       up.addEventListener("click", function () { st.list.splice(i, 1); st.list.splice(i - 1, 0, c); changed(); refocus(i - 1, 0); });
       var rm = document.createElement("button");
-      rm.type = "button"; rm.textContent = "✕"; rm.disabled = st.list.length <= 2; rm.setAttribute("aria-label", "移除 " + c);
+      rm.type = "button"; rm.innerHTML = ICON_X; rm.disabled = st.list.length <= 2; rm.setAttribute("aria-label", "移除 " + c);
       rm.addEventListener("click", function () {
         st.list.splice(i, 1);
         if (st.active === c) { st.active = st.list[0]; st.amount = "1000"; }

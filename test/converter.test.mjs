@@ -222,7 +222,10 @@ test("my currencies: add, move to the top as the home currency, remove", async (
   assert.deepEqual((await codes()).slice(0, 2), ["USD", "TWD"]);
   assert.equal(await p.text("rate-TWD"), "100 TWD ≈ 3.125 USD");
   assert.equal(await focused(), "移除 USD");          // the list was rebuilt: focus stays on that row (its ↑ is off now)
-  assert.equal(await p.page.textContent('button[aria-label="移除 JPY"]'), "✕");   // not ×, which is the calculator's times key
+  // 往上移 / 移除 are drawn line icons (an arrow, a cross), not ↑ / ✕ characters that change with the font; named by aria-label
+  assert.equal(await p.page.textContent('button[aria-label="移除 JPY"]'), "");
+  assert.match(await p.page.innerHTML('button[aria-label="移除 JPY"]'), /<svg[^>]*aria-hidden="true"[^>]*><path d="M6 6l12 12M18 6 6 18"/);
+  assert.match(await p.page.innerHTML('button[aria-label="JPY 往上移"]'), /<path d="M12 19V5M6 11l6-6 6 6"/);
   await p.page.click('button[aria-label="移除 JPY"]');
   assert.ok(!(await codes()).includes("JPY"));
   assert.equal(await focused(), "移除 CNY");          // the next row
@@ -422,4 +425,17 @@ test("look: a light system setting gets a light ground and dark text; dark stays
     assert.deepEqual(p.errors, []);
     await context.close();
   }
+});
+
+test("我的幣別's fold mark is a drawn ＋ / － line icon, not the font's full-width character", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  const mark = () => p.page.$eval("#setBox > summary", (e) => { const s = getComputedStyle(e, "::after"); return { content: s.content, mask: s.maskImage || s.webkitMaskImage, w: s.width }; });
+  const closed = await mark();
+  assert.equal(closed.content, '""');
+  assert.match(closed.mask, /M12 5v14M5 12h14/);
+  assert.equal(closed.w, "18px");
+  await p.page.click("#setBox > summary");
+  assert.doesNotMatch((await mark()).mask, /M12 5v14/);
+  assert.deepEqual(p.errors, []);
+  await p.context.close();
 });
