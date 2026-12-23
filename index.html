@@ -63,7 +63,7 @@ h1 { font-size: 1.3rem; margin: 0; letter-spacing: .02em; line-height: 1.2; }
 .info a { color: var(--accent); }
 .linkbtn { font: inherit; font-size: .88rem; font-weight: 600; background: none; border: none; color: var(--accent); cursor: pointer; padding: 10px 4px; min-height: 44px; }
 .linkbtn:disabled { color: var(--muted); cursor: default; }
-header .linkbtn { padding: 0 16px; min-height: 38px; border-radius: 99px; background: rgba(255, 255, 255, .12); color: var(--ink); }
+header .linkbtn { padding: 0 16px; min-height: 40px; border-radius: 99px; background: rgba(255, 255, 255, .12); color: var(--ink); }
 details.card { padding: 4px 16px 14px; }
 details.card > summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
 details.card > summary::-webkit-details-marker { display: none; }
@@ -85,6 +85,12 @@ select option { background: #16203a; color: var(--ink); }
 .fee input { width: 5em; font: inherit; font-size: 16px; text-align: right; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; min-height: 40px; background: var(--field); color: var(--ink); }
 .hint { font-size: .8rem; color: var(--muted); margin: 6px 0 0; }
 :focus-visible { outline: 3px solid #ffb400; outline-offset: 2px; }
+/* A mouse gets the same feedback a tap gets from :active (no hover look on phones, where it would stick) */
+@media (hover: hover) {
+  header .linkbtn:hover, .mine button:hover:not(:disabled), .ops button:hover { background: rgba(255, 255, 255, .18); }
+  .add button:hover { background: #dfe7f7; }
+  .info .linkbtn:not(:disabled):hover { text-decoration: underline; }
+}
 </style>
 </head>
 <body>
@@ -383,7 +389,7 @@ select option { background: #16203a; color: var(--ink); }
       up.type = "button"; up.textContent = "↑"; up.disabled = i === 0; up.setAttribute("aria-label", c + " 往上移");
       up.addEventListener("click", function () { st.list.splice(i, 1); st.list.splice(i - 1, 0, c); changed(); refocus(i - 1, 0); });
       var rm = document.createElement("button");
-      rm.type = "button"; rm.textContent = "×"; rm.disabled = st.list.length <= 2; rm.setAttribute("aria-label", "移除 " + c);
+      rm.type = "button"; rm.textContent = "✕"; rm.disabled = st.list.length <= 2; rm.setAttribute("aria-label", "移除 " + c);
       rm.addEventListener("click", function () {
         st.list.splice(i, 1);
         if (st.active === c) { st.active = st.list[0]; st.amount = "1000"; }

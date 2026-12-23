@@ -222,6 +222,7 @@ test("my currencies: add, move to the top as the home currency, remove", async (
   assert.deepEqual((await codes()).slice(0, 2), ["USD", "TWD"]);
   assert.equal(await p.text("rate-TWD"), "100 TWD ≈ 3.125 USD");
   assert.equal(await focused(), "移除 USD");          // the list was rebuilt: focus stays on that row (its ↑ is off now)
+  assert.equal(await p.page.textContent('button[aria-label="移除 JPY"]'), "✕");   // not ×, which is the calculator's times key
   await p.page.click('button[aria-label="移除 JPY"]');
   assert.ok(!(await codes()).includes("JPY"));
   assert.equal(await focused(), "移除 CNY");          // the next row
