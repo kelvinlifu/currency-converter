@@ -174,6 +174,33 @@ test("with no network the saved rates keep working, marked as old after two days
   await later.context.close();
 });
 
+test("opened offline, it doesn't try (which would hold the next try back 15 minutes) and fetches as soon as the network is back", async () => {
+  const answers = { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") };
+  const p = await open("2026-12-15T09:00:00", answers);
+  await p.page.close();
+  // navigator.onLine is false until the test says the network is back
+  await p.context.addInitScript(() => {
+    window.__offline = true;
+    Object.defineProperty(Navigator.prototype, "onLine", { configurable: true, get: () => !window.__offline });
+  });
+  answers.er = 503;                                  // the network really is down
+  const later = await open("2026-12-18T12:00:00", answers, p.context);
+  assert.equal(later.hits.er, 0);
+  assert.equal(await later.val("USD"), "31.25");     // the saved rates keep working
+  assert.match(await later.text("when"), /目前離線/);
+  await later.page.click("#refresh");
+  assert.equal(await later.text("note"), "目前離線，連上網路後會自動抓。");
+  assert.equal(later.hits.er, 0);
+  answers.er = er("2026-12-18T08:00:02", "2026-12-19T08:10:00", { ...RATES, TWD: 31 });
+  await later.page.evaluate(() => { window.__offline = false; window.dispatchEvent(new Event("online")); });
+  await later.page.clock.runFor(500);
+  await later.page.waitForFunction(() => !document.getElementById("refresh").disabled);
+  assert.equal(later.hits.er, 1);
+  assert.equal(await later.val("USD"), "32.26");
+  assert.deepEqual(later.errors, []);
+  await later.context.close();
+});
+
 test("nothing saved and no network: says so, and the rows stay empty", async () => {
   const p = await open("2026-12-15T09:00:00", {});
   assert.equal(await p.val("USD"), "");
