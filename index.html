@@ -55,7 +55,7 @@ h1 { font-size: 1.3rem; margin: 0; letter-spacing: .02em; line-height: 1.2; }
 .row input:focus { outline: none; border-color: var(--accent); background: var(--accent-soft); }
 .row.active .code { color: var(--accent); }
 .ops { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: flex-end; padding-top: 8px; }
-.ops button { font: inherit; font-size: 1.1rem; font-weight: 600; min-width: 44px; min-height: 40px; border: none; border-radius: 10px; background: rgba(255, 255, 255, .11); color: var(--ink); cursor: pointer; }
+.ops button { font: inherit; font-size: 1.1rem; font-weight: 600; flex: 0 1 44px; min-width: 0; min-height: 40px; border: none; border-radius: 10px; background: rgba(255, 255, 255, .11); color: var(--ink); cursor: pointer; }
 .ops button:active { background: var(--accent-soft); }
 .row .rate { grid-column: 2; text-align: right; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; padding-right: 11px; min-height: 1.2em; }
 .info { font-size: .82rem; color: var(--muted); display: flex; flex-direction: column; gap: 4px; padding: 0 6px; }
@@ -118,7 +118,7 @@ select option { background: #16203a; color: var(--ink); }
 (function () {
   "use strict";
   var KEY = "currency-converter-v1";          // { list, active, amount }
-  var RKEY = "currency-converter-rates";      // { rates (1 USD = rates[X] X), updated, next, tried, src }
+  var RKEY = "currency-converter-rates";      // { rates (1 USD = rates[X] X), updated, next, src }; the last try's time is in RKEY + "-tried"
   var DEFAULT_LIST = ["TWD", "USD", "JPY", "CNY", "EUR", "KRW", "HKD"];
   var ER_URL = "https://open.er-api.com/v6/latest/USD";
   var FA_URLS = ["https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json",
