@@ -270,6 +270,29 @@ test("on a 320 px phone the + − × ÷ ( ) keys fit inside the card", async () 
   await p.context.close();
 });
 
+test("on a computer the rows sit on the left with the rate info and settings beside them; on a phone it is one column", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  const boxes = () => p.page.evaluate(() => Object.fromEntries(["header", "#list", ".info", "#setBox"].map((sel) => {
+    const r = document.querySelector(sel).getBoundingClientRect();
+    return [sel, { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), bottom: Math.round(r.bottom) }];
+  })));
+  await p.page.setViewportSize({ width: 1280, height: 800 });
+  let b = await boxes();
+  assert.ok(b[".info"].x >= b["#list"].x + b["#list"].w, JSON.stringify(b));
+  assert.equal(b[".info"].y, b["#list"].y);
+  assert.equal(b["#setBox"].x, b[".info"].x);
+  assert.ok(Math.abs(b["#setBox"].y - b[".info"].bottom - 16) <= 1, JSON.stringify(b));   // straight under the info, one gap
+  assert.ok(b.header.w <= 1040 && b.header.w >= b["#list"].w + b[".info"].w, JSON.stringify(b));
+  await p.page.setViewportSize({ width: 390, height: 844 });
+  b = await boxes();
+  for (const sel of [".info", "#setBox"]) assert.equal(b[sel].x, b["#list"].x, sel);
+  assert.ok(Math.abs(b[".info"].y - b["#list"].bottom - 16) <= 1, JSON.stringify(b));
+  assert.ok(Math.abs(b["#setBox"].y - b[".info"].bottom - 16) <= 1, JSON.stringify(b));
+  assert.equal(b["#list"].w, b.header.w);
+  assert.deepEqual(p.errors, []);
+  await p.context.close();
+});
+
 test("with a card fee set, typing a foreign amount shows what the card charges in the home currency", async () => {
   const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
   assert.equal(await p.text("rate-TWD"), "");

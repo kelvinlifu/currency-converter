@@ -16,6 +16,7 @@
 <title>匯率換算機</title>
 <style>
 /* One column: a row per currency, each one an input - type in any row and the others follow. Settings folded at the bottom.
+   A computer (1024 px and wider) gets the rows on the left and the rate info and settings beside them: see the rule before the light version.
    Look: 夜空玻璃, same as the 作品總覽 page: a deep-blue gradient, frosted-glass cards, the tool's own blue. Dark is the base;
    a phone or computer set to light gets the light version at the end (same glass and blue, light ground, dark text). */
 :root {
@@ -92,6 +93,15 @@ select option { background: #16203a; color: var(--ink); }
   header .linkbtn:hover, .mine button:hover:not(:disabled), .ops button:hover { background: rgba(255, 255, 255, .18); }
   .add button:hover { background: #dfe7f7; }
   .info .linkbtn:not(:disabled):hover { text-decoration: underline; }
+}
+/* Computer (1024 px and wider): the currency rows on the left, the rate info and 我的幣別 in a 22rem column beside them,
+   up to 1040 px in all. Grid placement only, no markup change: below 1024 px this block doesn't apply and the page is the one column above. */
+@media (min-width: 1024px) {
+  .wrap { max-width: 1040px; display: grid; grid-template-columns: minmax(0, 1fr) 22rem; grid-template-rows: auto auto 1fr; align-items: start; gap: 16px 24px; }
+  header { grid-column: 1 / -1; }
+  #list { grid-column: 1; grid-row: 2 / span 2; }
+  .info { grid-column: 2; grid-row: 2; }
+  #setBox { grid-column: 2; grid-row: 3; }
 }
 /* Light version: follows the system setting (like salary-meter). Same glass cards and blue; light ground, dark text
    (body text at least 4.5:1 on the cards and the ground). The dark look above stays exactly as it was. */
