@@ -316,6 +316,21 @@ test("with a card fee set, typing a foreign amount shows what the card charges i
   await p.context.close();
 });
 
+test("the fee field looks focused the way the amount rows do (accent edge, no amber ring)", async () => {
+  const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
+  const look = (sel) => p.page.$eval(sel, (e) => { const s = getComputedStyle(e); return { outline: s.outlineStyle, edge: s.borderTopColor, bg: s.backgroundColor }; });
+  await p.page.focus("#in-USD");
+  const row = await look("#in-USD");
+  await p.page.click("#setBox summary");
+  await p.page.focus("#fee");
+  const fee = await look("#fee");
+  assert.equal(fee.outline, "none");
+  assert.equal(fee.edge, row.edge);
+  assert.equal(fee.bg, row.bg);
+  assert.deepEqual(p.errors, []);
+  await p.context.close();
+});
+
 test("a price pasted with its currency sign still converts, and a worked-out amount rounds to the currency's decimals", async () => {
   const p = await open("2026-12-15T09:00:00", { er: er("2026-12-15T08:00:02", "2026-12-16T08:10:00") });
   await p.page.fill("#in-TWD", "NT$1,200");
