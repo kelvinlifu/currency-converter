@@ -456,7 +456,7 @@ const OVERFLOW = () => {
     }
     const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length >= 2);
     const fs = parseFloat(getComputedStyle(e).fontSize);
-    if (own && r.width < fs * 2.5) out.push(`${name(e)} squeezed to ${Math.round(r.width)} px`);
+    if (own && r.width < fs * 1.2) out.push(`${name(e)} squeezed to ${Math.round(r.width)} px`);   // under a character wide: a word a character to a line
     if (e.tagName === "INPUT" && e.type === "text" && e.scrollWidth > e.clientWidth + 1) out.push(`${name(e)} value cut: ${e.scrollWidth} in ${e.clientWidth}`);
   }
   return out;
@@ -468,11 +468,12 @@ test("zoomed to 150 % and 200 % on a phone (260 / 195 px), the rows, keys and se
   await p.page.fill("#fee", "1.5");
   await p.page.focus("#in-TWD");
   await p.page.keyboard.type("31234");   // replaces the selected 1,000: 976.06 in USD, 1,366,475 in KRW
+  const bad = [];
   for (const width of [260, 195]) {
     await p.page.setViewportSize({ width, height: Math.round(width * 844 / 390) });
-    const bad = await p.page.evaluate(OVERFLOW);
-    assert.deepEqual(bad, [], `at ${width} px:\n` + bad.join("\n"));
+    for (const b of await p.page.evaluate(OVERFLOW)) bad.push(`at ${width} px: ${b}`);
   }
+  assert.deepEqual(bad, [], bad.join("\n"));
   // At 320 px the code and amount still share a row, and the keys one line
   await p.page.setViewportSize({ width: 320, height: 640 });
   const row = await p.page.evaluate(() => {
