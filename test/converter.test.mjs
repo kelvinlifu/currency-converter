@@ -201,10 +201,10 @@ test("opened offline, it doesn't try (which would hold the next try back 15 minu
   await later.context.close();
 });
 
-test("nothing saved and no network: says so, and the rows stay empty", async () => {
+test("nothing saved and the sources don't answer: says so, and the rows stay empty", async () => {
   const p = await open("2026-12-15T09:00:00", {});
   assert.equal(await p.val("USD"), "");
-  assert.match(await p.text("when"), /還沒有匯率資料/);
+  assert.match(await p.text("when"), /現在抓不到匯率/);   // online, so not "連上網路後"
   assert.deepEqual(p.errors, []);
   await p.context.close();
 });
@@ -217,11 +217,14 @@ test("my currencies: add, move to the top as the home currency, remove", async (
   assert.equal(await p.val("GBP"), "25");
   const codes = () => p.page.$$eval("#list .row", (rs) => rs.map((r) => r.dataset.c));
   assert.equal((await codes()).at(-1), "GBP");
+  const focused = () => p.page.evaluate(() => document.activeElement.getAttribute("aria-label"));
   await p.page.click('button[aria-label="USD 往上移"]');
   assert.deepEqual((await codes()).slice(0, 2), ["USD", "TWD"]);
   assert.equal(await p.text("rate-TWD"), "100 TWD ≈ 3.125 USD");
+  assert.equal(await focused(), "移除 USD");          // the list was rebuilt: focus stays on that row (its ↑ is off now)
   await p.page.click('button[aria-label="移除 JPY"]');
   assert.ok(!(await codes()).includes("JPY"));
+  assert.equal(await focused(), "移除 CNY");          // the next row
   await p.context.close();
 });
 
@@ -262,9 +265,10 @@ test("with a card fee set, typing a foreign amount shows what the card charges i
   assert.equal(await p.text("rate-TWD"), "刷卡約 3,248 TWD（含 1.5% 手續費）");
   await p.page.fill("#in-TWD", "100");
   assert.equal(await p.text("rate-TWD"), "");          // typing the home currency itself: nothing to add
-  await p.page.fill("#fee", "0");
+  await p.page.fill("#fee", "abc");                  // not a fee: counts as 0, and the field says so on leaving it
   await p.page.fill("#in-USD", "100");
   assert.equal(await p.text("rate-TWD"), "");
+  assert.equal(await p.page.inputValue("#fee"), "0");
   await p.context.close();
 });
 

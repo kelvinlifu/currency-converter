@@ -196,9 +196,10 @@ select option { background: #16203a; color: var(--ink); }
   // ---- the + − × ÷ ( ) keys, shown under the row being typed in (phone number pads have no + or ×) ----
   var ops = document.createElement("div");
   ops.className = "ops"; ops.hidden = true; ops.setAttribute("role", "group"); ops.setAttribute("aria-label", "計算");
+  var OP_NAMES = { "+": "加", "−": "減", "×": "乘", "÷": "除", "(": "左括號", ")": "右括號" };   // a screen reader may skip or misread the bare signs
   ["+", "−", "×", "÷", "(", ")"].forEach(function (ch) {
     var b = document.createElement("button");
-    b.type = "button"; b.textContent = ch; b.tabIndex = -1;
+    b.type = "button"; b.textContent = ch; b.tabIndex = -1; b.setAttribute("aria-label", OP_NAMES[ch]);
     function keep(e) { e.preventDefault(); }   // keep the input focused, so the keyboard stays up
     b.addEventListener("pointerdown", keep);
     b.addEventListener("mousedown", keep);
@@ -228,6 +229,7 @@ select option { background: #16203a; color: var(--ink); }
       var inp = document.createElement("input");
       inp.id = "in-" + c; inp.type = "text"; inp.inputMode = "decimal"; inp.autocomplete = "off"; inp.spellcheck = false;
       inp.setAttribute("enterkeyhint", "done");
+      inp.setAttribute("aria-describedby", "rate-" + c);   // the line under it (rate, = sum, card fee) is read with the amount
       inp.addEventListener("focus", function () {
         row.appendChild(ops); ops.hidden = false;
         inp.select(); inp.setSelectionRange(0, inp.value.length);
@@ -282,11 +284,12 @@ select option { background: #16203a; color: var(--ink); }
   function renderInfo() {
     var w = $("when"), s = $("src");
     // Only when what it says changed: the block is aria-live, and render() calls this on every keystroke, so a screen reader would read it out again each time
-    var key = R ? [R.updated, R.src, Math.floor((Date.now() - R.updated) / 864e5), navigator.onLine].join() : "none " + busy;
+    var key = R ? [R.updated, R.src, Math.floor((Date.now() - R.updated) / 864e5), navigator.onLine].join() : ["none", busy, navigator.onLine, !!tried].join();
     if (key === infoKey) return;
     infoKey = key;
     if (!R) {
-      w.textContent = busy ? "正在抓今天的匯率…" : "還沒有匯率資料，連上網路後會自動抓。";
+      w.textContent = busy ? "正在抓今天的匯率…" : navigator.onLine !== false && tried ? "現在抓不到匯率，過一陣子會自動再試，也可以按下面的「檢查有沒有新匯率」。"
+        : "還沒有匯率資料，連上網路後會自動抓。";
       s.textContent = "";
       return;
     }
@@ -374,18 +377,25 @@ select option { background: #16203a; color: var(--ink); }
       sp.appendChild(document.createTextNode(nameOf(c) + (i === 0 ? "（本國幣）" : "")));
       var up = document.createElement("button");
       up.type = "button"; up.textContent = "↑"; up.disabled = i === 0; up.setAttribute("aria-label", c + " 往上移");
-      up.addEventListener("click", function () { st.list.splice(i, 1); st.list.splice(i - 1, 0, c); changed(); });
+      up.addEventListener("click", function () { st.list.splice(i, 1); st.list.splice(i - 1, 0, c); changed(); refocus(i - 1, 0); });
       var rm = document.createElement("button");
       rm.type = "button"; rm.textContent = "×"; rm.disabled = st.list.length <= 2; rm.setAttribute("aria-label", "移除 " + c);
       rm.addEventListener("click", function () {
         st.list.splice(i, 1);
         if (st.active === c) { st.active = st.list[0]; st.amount = "1000"; }
-        changed();
+        changed(); refocus(i, 1);
       });
       li.appendChild(sp); li.appendChild(up); li.appendChild(rm);
       ul.appendChild(li);
     });
     renderAddSel();
+  }
+  // The list is rebuilt on every change, which drops the keyboard focus: put it on the same button of the row now at i
+  // (button 0 ↑, 1 ×), or the other one when that is off, or the add select
+  function refocus(i, which) {
+    var li = $("mine").children[Math.min(i, $("mine").children.length - 1)], bs = li ? li.querySelectorAll("button") : [];
+    var b = bs[which] && !bs[which].disabled ? bs[which] : bs[1 - which] && !bs[1 - which].disabled ? bs[1 - which] : $("addSel");
+    b.focus();
   }
   function renderAddSel() {
     var sel = $("addSel"), codes = R ? Object.keys(R.rates) : DEFAULT_LIST;
@@ -419,6 +429,8 @@ select option { background: #16203a; color: var(--ink); }
     st.fee = f >= 0 && f < 100 ? f : 0;
     save(); render();
   });
+  // Leaving the field: something that isn't a fee (letters, negative, 100 % or more) counted as 0, so the field says 0 too
+  $("fee").addEventListener("change", function () { if (parse($("fee").value) !== st.fee) $("fee").value = String(st.fee); });
 
   build();
   render(true);
