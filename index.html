@@ -86,6 +86,7 @@ select option { background: #16203a; color: var(--ink); }
 .add button { padding: 0 18px; border: none; border-radius: 99px; background: #fff; color: #0b1220; font-weight: 800; }
 .fee { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
 .fee input { width: 5em; font: inherit; font-size: 16px; text-align: right; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; min-height: 40px; background: var(--field); color: var(--ink); }
+.fee input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }   /* the same focus look as the amount rows (a 2 px accent edge), not the buttons' amber ring */
 .hint { font-size: .8rem; color: var(--muted); margin: 6px 0 0; }
 :focus-visible { outline: 3px solid #ffb400; outline-offset: 2px; }
 /* A mouse gets the same feedback a tap gets from :active (no hover look on phones, where it would stick) */
